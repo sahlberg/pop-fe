@@ -2810,9 +2810,13 @@ def create_ember(dest, disc_ids, game_title, cue_files, img_files, magic_word, i
         with open(gdir + '/Discs.txt', 'w') as d:
             for c in cues:
                 d.write(c + '\n')
+    create_ember_art(dest, name, icon0=icon0, pic0=pic0, pic1=pic1, snd0=snd0)
+
+def create_ember_art(dest, name, icon0=None, pic0=None, pic1=None, snd0=None, force=True):
     # Artwork for launchers such as RiptOPL: <dest>/ART/<key>_<TYPE>.png
     # where the key for an Ember game is its folder name under games/.
     # Scaled to the sizes the launchers draw them at.
+    # With force=False a file that already exists is left alone.
     art = None
     try:
         for d in os.listdir(dest):
@@ -2854,12 +2858,15 @@ def create_ember(dest, disc_ids, game_title, cue_files, img_files, magic_word, i
                                        ('_BG', pic1, fill, (640, 480))):
         if image:
             f = os.path.join(art, name + suffix + '.png')
+            if not force and os.path.exists(f):
+                continue
             print('Installing', f)
             scale(image, size).save(f, format='PNG')
     if snd0:
         f = os.path.join(art, name + '_BGM.ogg')
-        print('Installing', f)
-        create_ember_bgm(snd0, f)
+        if force or not os.path.exists(f):
+            print('Installing', f)
+            create_ember_bgm(snd0, f)
 
 def create_psio(dest, game_id, game_title, icon0, cue_files, img_files, subdir = './'):
     try:
