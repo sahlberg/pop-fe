@@ -1996,10 +1996,10 @@ def fetch_cached_file(path):
     if ret.status_code != 200:
         raise Exception('Failed to fetch file ', PSX_SITE + path)
 
-    if ret.apparent_encoding:
-        return ret.content.decode(ret.apparent_encoding)
-    else:
-        return ret.content
+    # Always return str: callers regex over it. apparent_encoding is None
+    # when detection gives up (e.g. a lone latin-1 byte like 0xb7 '·').
+    enc = ret.apparent_encoding or ret.encoding or 'latin-1'
+    return ret.content.decode(enc, errors='replace')
 
 def fetch_cached_binary(path):
     try:
