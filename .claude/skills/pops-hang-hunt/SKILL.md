@@ -10,7 +10,10 @@ A game that fails only on real PSP hardware can't be debugged by guessing. Emula
 off the PSP while the game runs. This skill is the blueprint for building that
 channel for **any** game. Part A is the telemetry itself. Part B is the method
 that used it to find Mortal Kombat Trilogy's bug: one instruction POPS executes
-wrongly, located across ~6,000 instructions in eight hardware runs.
+wrongly, located across ~6,000 instructions in eight hardware runs. B7 is the second
+worked case, Eggs of Steel: two independent POPS faults (an MDEC DMA that never
+completes, then a CD completion POPS delivers re-entrantly), found with DMA/MDEC
+samplers and a CD command/callback log in five runs.
 
 **The rule underneath everything:** build a channel to observe the running system
 first, then measure, and only then theorise.
@@ -75,7 +78,7 @@ cd psplinkusb && make -f Makefile.psp        # builds usbhostfs/usbhostfs.prx (P
 ```
 
 ### PSP side: `pslog.prx`
-The source is `pops-analysis/pslog/main.c` (~830 lines).
+The source is `pops-analysis/pslog/main.c` (~1080 lines, v8).
 ```
 cd pops-analysis/pslog && PATH=/data/sahlberg/PSP/pspdev/bin:$PATH make
 ```
@@ -87,12 +90,12 @@ It is a kernel module (`PSP_MODULE_INFO("pslog", 0x1007, 1, 0)`) built with
 |---|---|---|
 | USB bring-up (main thread, prio 0x40) | loads `flash0:/kd/usb.prx` if `sceUSB_Driver` is absent; loads `ms0:/seplugins/usbhostfs.prx`; finds `sceUsbStart`/`sceUsbActivate`/`sceUsbGetState` with `sctrlHENFindFunction` (NIDs `0xAE5DE6AF`/`0x586DB82C`/`0xC21645A4`); starts `"USBBusDriver"` and `"USBHostFSDriver"`; activates PID `0x1C9`; retries `sceIoOpen("host0:/pslog.txt")` every 0.5 s until the PC answers | a plugin cannot assume PSPLink; the retry loop means it does not matter which comes first, the PC listener or the game |
 | setup log | every step appends to `ms0:/seplugins/pslog_status.txt` | diagnosable without USB: read it first when nothing arrives on the PC |
-| ring discovery | scans PS1 RAM (`0x09800000`, 2 MB, any word alignment) for `w0='PSLG'`, `w3=1`, `w2` a power of 2 ≤ 4096, **`w1` (head) ≠ 0** | no addresses are compiled in, so one plugin serves every game. The ring becomes visible with its first record |
+| ring discovery | scans PS1 RAM (`0x09800000`, 2 MB, any word alignment) for `w0='PSLG'`, `w3=1`, `w2` a power of 2 ≤ 4096, **`w1` (head) ≠ 0**. v8: draining starts at `head − size` (whatever is still in the ring), not at `head` | no addresses are compiled in, so one plugin serves every game. The ring becomes visible with its first record. v7 started at `head`, so a game that logged a burst and then hung before the next scan left `ps1log.bin` empty (EoS run 2) |
 | drain thread (prio 0x0C) | whenever head ≠ tail: writes a batch stamp `{0xFE<<24\|batch, PSP µs, head, vcount}` and then the new records **raw** to `host0:/ps1log.bin`; otherwise sleeps 1 ms | no formatting on the PSP. 1 ms latency because a dying PSP takes the unsent tail with it |
 | heartbeat (main thread, 1/s) | appends to `pslog.txt`: ms, vcount, a sampled RAM checksum, the PS1 vector words at `0x80000080`, the ring address/head/tail, user threads with status and run clocks | shows the system is alive and the plugin is draining |
 | reference dumps | `ram15.bin` (PS1 RAM at 15 s); at 60 s, if no hang yet, `ram60.bin` + `ref_kram.bin` | healthy states to diff a hang against |
 | watchdog (prio 0x0A) | arms 25 s after POPS appears; every 250 ms takes a sparse signature of PS1 RAM (every 16th word); if it is unchanged for **4 s**: hang. Paused while a system dialog thread (`SceDialog*`, `ScePafJob`: the HOME menu) exists; the hang handler suspends only non-`Sce*` user threads | a running game changes RAM every frame (stack, pad buffers, ordering tables) |
-| hang report | thread snapshots A and B 1 s apart (status, wait object, run clocks, kernel debug status), suspends all user threads (POPS), snapshot C, writes `hang.txt` (and `ms0:/seplugins/pslog_hang.txt`) | A vs B tells POPS spinning (clocks rise) from blocked (and on what) from gone. Suspending makes the dumps consistent |
+| hang report | thread snapshots A and B 1 s apart (status, wait object, run clocks, kernel debug status), suspends all user threads (POPS), snapshot C, writes `hang.txt` to host0 only. v8: from the moment a hang is declared, **nothing is written to ms0:** (`g_no_ms0`) | A vs B tells POPS spinning (clocks rise) from blocked (and on what) from gone. Suspending makes the dumps consistent. In v7 the ms0 copy of hang.txt, written after POPS was suspended, blocked forever: beacon blue for minutes, memory-stick LED flashing, no dumps (EoS run 2) |
 | hang dumps | `hang_ps1ram.bin` (2 MB), `hang_scratch.bin` (PSP `0x00010000`, 16 KB), `hang_vram.bin`, `hang_kram.bin` (`0x88000000`, 4 MB), `hang_uram.bin` (`0x88800000`, 24 MB), then `hang_dumps.txt` | all copied through a bounce buffer; each region is logged to ms0 **before** it is read, so a crash names its culprit |
 | beacon (kernel alarm, 100 ms, interrupt context) | paints a 32×32 square at the top left (pixels 8..39) of the displayed framebuffer, blinking at 1 Hz | timer interrupts outlive threads, USB and the memory stick: the last instrument standing. Only visible once POPS stops repainting |
 
@@ -122,6 +125,12 @@ It is a kernel module (`PSP_MODULE_INFO("pslog", 0x1007, 1, 0)`) built with
 The game writes records into a ring in its own RAM. Everything is added by a PPF.
 A complete, hardware-proven example is `pops-analysis/tools/mkppf_mktpslog.py`
 (Mortal Kombat Trilogy). Copy it, then replace its addresses with your game's.
+Two smaller compiled-C examples from Eggs of Steel:
+- `mkppf_eospslog.py`: a periodic **sampler** of hardware registers (DMA0/1, MDEC1)
+  plus a **freeze-on-stall** trap; its mini assembler (`Asm` with `label`/`br`/`done`)
+  is self-contained.
+- `mkppf_eoscdlog.py`: a **CD command/callback log** for any game using Sony libcd
+  (see A3 "Recipe: the libcd CD log"). It is the first thing to build for any CD symptom.
 
 ### The contract with the plugin
 ```
@@ -135,7 +144,7 @@ ring+0x10  slot[size] of 16 bytes:   w0 = tag<<24 | seq   (seq = head at write t
 - The PPF presets the header in the executable image with head 0 and empty slots.
 - A record is published by filling its slot **first** and incrementing head
   **last**.
-- Tags 1–5 are already used (see A4); 0xFE is reserved for the plugin's batch stamps.
+- Tags 1–12 are already used (see A4); 0xFE is reserved for the plugin's batch stamps.
 - Total size is `16 + 16*size` bytes. MKT used 8 slots, 144 bytes.
 
 ### Where to put the ring and the code: dead space
@@ -225,6 +234,19 @@ loader's epilogue. Overwrite one instruction with `j stub`, then in the stub: sa
 the temporaries, log, restore, execute the **displaced instruction**, and `j back`.
 The overwritten word must not be a branch, a delay slot or a branch target.
 
+**3b. Sampler:** hook a call site in the loop that runs *while the game is failing*
+(EoS: a callback-driven movie decoder leaves the main thread spinning in a pad-read
+loop, so the sampler went on that loop's `jal`). Log every Nth call, and only when a
+watched value changed, so a stall makes the log go quiet. EoS run 1 put the sampler
+on a loop the failing movie never reached and learned nothing: check from a dump or
+trace that the site actually runs in the failure state.
+
+**3c. Freeze-on-stall:** when the game keeps changing RAM during the failure (audio
+streaming, vsync counters), pslog's watchdog never fires and you get no dumps. Make
+the sampler count consecutive "nothing changed and channel still busy" checks; at a
+limit, log the key registers once more, mask interrupts and spin. The guest goes
+still, and the watchdog dumps exactly the stuck state.
+
 **4. Flags and counters in dead words:** an *arm* flag set by one hook and tested by
 another. This is how you log, or trap, only after a specific event, e.g. "the first
 frame of the fight".
@@ -248,9 +270,29 @@ frame of the fight".
 1. `tools/ppfaudit.py <ppf>`: delay-slot and branch-into-stub defects.
 2. Apply the PPF to a copy of the image and **disassemble every patched word**
    (`dd2verify.dis`).
-3. Optional: run the patched code in `tools/r3ktrace.py` (Part B). DuckStation can
-   confirm the probe does not break the game: the ring's head advancing can be read
-   out of a savestate. It cannot reproduce the POPS bug.
+3. Optional: run the patched code in `tools/r3ktrace.py` (Part B).
+4. Do **not** use DuckStation as a gate or as evidence. It is a near-exact model of a
+   real PS1, so it can never show the POPS inaccuracy being hunted; the user puts
+   little value in its results. Reading reference values out of a DuckStation
+   savestate (`tools/eos_state.py`) is fine, but say that is where they came from.
+
+### Recipe: the libcd CD log (tags 11 and 12)
+Every Sony-libcd game has the same two choke points, so this log is cheap to build:
+- **Commands:** find every `jal CdControl` (and `CdControlF`/`CdControlB` if used) and
+  replace each with `jal stub_cd`. The stub logs `$ra` (= site+8), `com` (`$a0`) and
+  the four parameter bytes at `$a1` (0 if `$a1` is NULL), then tail-calls CdControl.
+- **Callbacks:** the CD interrupt handler loads the user callbacks from two globals
+  (CdSyncCallback = slot A, CdReadyCallback = slot B; EoS `0x80072FA8`/`0x80072FAC`)
+  and calls them with `lbu a0,(sN)` / `jalr v0` / `addiu a1,..` (the result pointer
+  in the delay slot). Search for loads of those globals followed by `jalr v0` (EoS has
+  8 sites in 4 dispatch functions), and replace each `jalr v0` with `jal stub_cb`. The
+  stub logs `$ra`, the interrupt type (`$a0`), the result bytes, and jumps to `$v0`.
+- Mind which function each dispatch site is in. EoS had dispatchers in the **ISR**
+  (0x8004a5ac) and inside **CdControl's own call tree** (0x800499c0, CD_cw, which polls
+  for the answer). A callback logged from the second kind ran *synchronously inside
+  CdControl*, which matters (see B7).
+- The decoder needs a per-game set of slot-A sites (`CB_SYNC`) to label the slots.
+
 
 ### Decoding
 ```
@@ -271,6 +313,12 @@ python3 pops-analysis/pslog/pslog_decode.py ps1log.bin > decoded.txt
 | 3 | `com`, param bytes, caller `$ra` | `CdControl` entry hook |
 | 4 | `file<<24 \| size`, destination, caller `$ra` | file-loader epilogue |
 | 5 | `$ra` (= site+8), `$a0`, `$a1` | call-site breadcrumbs |
+| 6 / 7 | DMA1 (MDEC out) / DMA0 (MDEC in): MADR, BCR, CHCR | EoS sampler |
+| 8 | MDEC1 status, game slice word, VSync count | EoS sampler |
+| 9 | game CD request: status, channel mask, sectors | EoS sampler/freeze |
+| 10 | DPCR, DICR, `I_STAT<<16 \| I_MASK` | EoS freeze |
+| 11 | `$ra` (= site+8), `com`, param bytes 0..3 | libcd CdControl call sites |
+| 12 | `$ra` (= site+8), interrupt type, result bytes 0..3 | libcd callback `jalr` sites |
 | 0xFE | PSP µs, head, vcount | the plugin's batch stamp |
 
 ## A5. The hardware run loop
@@ -278,7 +326,9 @@ python3 pops-analysis/pslog/pslog_decode.py ps1log.bin > decoded.txt
 1. **Build** each variant with its own title:
    `pops-analysis/tools/pslog_build.sh <disc.cue> <variant.ppf> "GAME [VARIANT]" <outdir>`
    It patches a copy of the data track, runs pop-fe and retitles `PARAM.SFO`. pop-fe
-   builds are **serial**, so never run two at once.
+   builds are **serial**, so never run two at once. Put `<outdir>` under
+   `pops-analysis/pslog/builds/`: `/tmp` has a quota, and a 700 MB disc copy fails
+   there with EDQUOT.
    A patched image no longer matches the gamedb hash, so pop-fe will not apply the
    game's registered `ppf_fixes`. Fold anything you need from them into your own PPF.
 2. **Install** with `pops-analysis/tools/psp_install.sh <EBOOT> <FOLDER>`, with the PSP in USB mode. It
@@ -296,6 +346,9 @@ python3 pops-analysis/pslog/pslog_decode.py ps1log.bin > decoded.txt
    (`run17-gate4-dies/`) so the next run starts clean. Make sure you know which build
    produced a log before reading it.
 5. **Repeat** important results. One run is an anecdote.
+6. **A run with no hang still has data.** If the game keeps running in a broken state
+   (EoS: music loop, no video), the watchdog never fires. The log, `ram15.bin` and
+   `ram60.bin` are the evidence; `ram60` is taken while the game is stuck.
 
 ### Reading the beacon
 | square (top left, 1 Hz) | meaning |
@@ -407,6 +460,55 @@ python3 r3ktrace.py hang_ps1ram.bin hang_scratch.bin --pc <resume pc> --sp .. --
 - "The last breadcrumb was X" is a lower bound, not a location.
 - Stub bridging inside a delay slot makes a loop run once: run `ppfaudit.py` every time.
 
+## B7. Second worked case: Eggs of Steel (SLUS-00751), five runs
+
+Symptom: a black screen after the logos while the FMV's audio plays. Closed unsolved in
+September; solved on 2026-12-09 with ten instructions.
+
+1. **Run 1:** sampler on the wrong loop, so nothing was logged. See 3b.
+2. **Run 2:** freeze-on-stall fired, but v7's ms0 write blocked the dumps. Hence pslog v8.
+3. **Run 3:** the sampler showed DMA1 (MDEC→RAM) busy forever, and the dump showed what
+   happened. The game asked for 1440 words (5760 bytes = **7.5** macroblocks: half of
+   a 240-line picture column); POPS wrote 6144 bytes (**8** macroblocks) and never
+   completed. **POPS moves MDEC output in whole macroblocks.** Fix 1: each slice is a
+   whole column (geometry shifts → 0, placement shifts → 0, triple → double buffering
+   so the buffers still fit). Always compare **registers + memory against the
+   request**: "wrote more than asked and never finished" pins the emulator to the byte.
+4. **Run 4, fix 1:** the intro video played, then a hard hang with the CD request at
+   status 1 and last command Setmode, while POPS's own CD state was clean. The user
+   read this as a regression ("before, at least the audio played"). It was not:
+   - **check "vanilla got further" against the disc.** A sector census by subheader
+     submode (audio/video/data per channel) showed the intro's request held 1206 video
+     sectors and *no* audio. The first audio sector came after the request ended.
+     Vanilla's "music" was the drive running away past a game frozen on frame one.
+   - A fix that gets further **exposes** the next fault; it doesn't create it.
+5. **Run 5, CD log (A3 recipe):** the last events were Setmode → its callback (ISR
+   dispatcher) → **Getstat issued from inside that callback** → a callback from the
+   dispatcher **inside CdControl** → silence. The game's callback holds a lock
+   (request word0 bit31) and sends Getstat as a settle delay if Setmode finished within 3
+   vblanks. POPS answers single-phase commands at once, so libcd delivered the Getstat
+   completion inline, nested inside the locked callback, which returned without acting.
+   Nothing was ever issued again. Two-phase commands (Pause, SeekL) are immune, because
+   their completion comes later via the ISR. Which load gets caught varies, because
+   the branch is a race with a timestamp store. Fix 2: `sltiu v0,v0,3` → `sltiu v0,v0,0`
+   (skip the settle wait). **Signature to recognise:** request stuck "in progress",
+   POPS showing nothing un-acked and no error, and the last callback logged from a
+   dispatch site inside CdControl's call tree.
+6. **Run 6 (fix 1 + fix 2 + log):** video, audio and gameplay all work.
+
+**Porting to sibling releases** (Hello Charlie!!, SLPM-86083): extract both executables
+and, for every fixed address, search the other one for the ±12 surrounding words with
+`j`/`jal` targets and 16-bit immediates masked. Require exactly one match and the
+original word at the site. Then compare per-function counts of each patched
+instruction kind, so no extra site is missed.
+
+**Shipping:** `tools/mkppf_words.py <cue> ppf/<ID>-psp.ppf <EXE> "<desc>" ADDR=OLD:NEW ...`
+(checks every OLD word). Add a `ppf_fixes` entry in `gamedb.py` keyed by the md5 of
+the **pristine data track** with `'ppf-psp'` and `'tags': ['psp']`, and mark ports "located
+by pattern, UNTESTED". Then build once with plain `pop-fe.py --psp-dir=..` from the
+untouched disc and confirm the log shows `Applying ppf/<ID>-psp.ppf`. Check that the
+release words are byte-identical to the build that was tested on hardware.
+
 ## Files
 
 | path | role |
@@ -414,6 +516,10 @@ python3 r3ktrace.py hang_ps1ram.bin hang_scratch.bin --pc <resume pc> --sp .. --
 | `pops-analysis/pslog/main.c`, `Makefile`, `exports.exp` | `pslog.prx`: USB bring-up, drain, heartbeat, watchdog, beacon, dumps |
 | `pops-analysis/pslog/pslog_decode.py` | decoder for `ps1log.bin`; add per-game tags and `MARKS` |
 | `pops-analysis/tools/mkppf_mktpslog.py` | complete guest-side example: ring, vector hook, MARK, arm, trap, gates, probes |
+| `pops-analysis/tools/mkppf_eospslog.py`, `mkppf_eoscdlog.py` | EoS: DMA/MDEC sampler + freeze-on-stall; libcd CD command/callback log |
+| `pops-analysis/tools/mkppf_words.py` | ship a word-replacement fix as a PPF (checks the original words) |
+| `pops-analysis/tools/eos_state.py` | read RAM out of a DuckStation savestate (reference values only) |
+| `pops-analysis/pslog/host-eos1/run*/` | EoS's archived runs; `run5-*/decoded.txt` is a full CD log |
 | `pops-analysis/tools/mkppf_mktprobe14.py` | `Asm` stub assembler, `finish`/`place` (dead-space placement), `va_to_image`, `records` |
 | `pops-analysis/tools/ppf.py`, `ppfaudit.py`, `dd2verify.py` | PPF encode/decode, PPF audit, disassembler |
 | `pops-analysis/tools/pslog_build.sh`, `psp_install.sh` | build a titled variant; FAT-safe install |
