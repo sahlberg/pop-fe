@@ -10318,6 +10318,7 @@ disc_by_md5 = {'000c285ff98c05712009ef3ea6505f43': {'exe': 'SLPM_803.21', 'id': 
  'ea86dfac7607e1eac247cd9e11fe0287': {'exe': 'FOOTBALL', 'id': 'SCES02269', 'title': 'This Is Soccer (Australia)', 'vct': b'1999100712000000$'},
  'ea88513022f7a77cee8a2ac9b1f2ead4': {'exe': 'SLES_014.21', 'id': 'SLES01421', 'title': 'Formula 1 98 (Europe) (En,Fr,De,Es,It,Fi)', 'vct': b'1998100810000000$'},
  'ea8afba49d2f1c7fe6b47ade3df58a01': {'exe': 'SLPS_030.57', 'id': 'SLPS03057', 'title': 'Kids Station - Asobou! Hanasou! Guru Guru Town Hanamaru-kun (Japan) (Controller Set)', 'vct': b'0000092900000000\x00'},
+ 'ea90380b4b2f28401cb50462f9c633cf': {'exe': 'SLPS_013.05', 'id': 'SLPS01305', 'title': 'Suikoden - Tendou Hyaku Hachi-sei (English) (T) (v0.9.0)', 'vct': b'1998020600000000\x00'},
  'ea91b227ef85d38ed1d25395aef8c79d': {'exe': 'SLPM_867.77', 'id': 'SLPM86777', 'title': 'Lunar Wing - Toki o Koeta Seisen (Japan)', 'vct': b'2001012501000000$'},
  'ea9282eb8c112ef6e14056d9e3631271': {'exe': 'SLPS_032.78', 'id': 'SLPS03278', 'title': 'Evergreen Avenue (Japan)', 'vct': b'0000112816243600$'},
  'ea9a248a933657f72641eccb5b372413': {'exe': 'SLUS_013.63', 'id': 'SLUS01363', 'title': 'Final Fantasy Chronicles - Chrono Trigger (USA) (Rev 1)', 'vct': b'2003041017512974$'},
