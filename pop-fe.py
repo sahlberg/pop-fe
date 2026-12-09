@@ -3178,15 +3178,14 @@ def create_psp(dest, disc_ids, real_disc_ids, game_title, icon0, pic0, pic1, cue
     configs = []
     for i in range(len(disc_ids)):
         configs.append(EMPTY_CONFIG[:])
-        try:
-            os.stat(real_cue_files[i][:-3]+'pspconfig').st_size
-            print('Found an external config ', real_cue_files[i][:-3]+'pspconfig')
-            with open(real_cue_files[i][:-3]+'pspconfig', 'rb') as f:
-                configs[i] = f.read()
-        except:
-            True
+        # A <cue>.pspconfig next to the cue overrides the database config
+        local_config = real_cue_files[i][:-3] + 'pspconfig'
         disc_id = real_disc_ids[i]
-        if disc_id in games and 'pspconfig' in games[disc_id]:
+        if os.path.isfile(local_config):
+            print('Found an external config ', local_config)
+            with open(local_config, 'rb') as f:
+                configs[i] = f.read()
+        elif disc_id in games and 'pspconfig' in games[disc_id]:
             print('Found an external config for', disc_id)
             with open(games[disc_id]['pspconfig'], 'rb') as f:
                 configs[i] = f.read()
@@ -3424,16 +3423,15 @@ def create_ps3(dest, disc_ids, real_disc_ids, game_title, icon0, pic0, pic1, cue
         if force_ntsc:
             print('Force NTSC in config. Game may run at wrong speed on PAL consoles')
             configs[i] = force_ntsc_config(configs[i])
-        try:
-            os.stat(real_cue_files[i][:-3]+'ps3config').st_size
-            print('Found an external config ', real_cue_files[i][:-3]+'ps3config')
-            with open(real_cue_files[i][:-3]+'ps3config', 'rb') as f:
-                f.seek(8)
-                configs[-1] = configs[-1] + f.read()
-        except:
-            True
+        # A <cue>.ps3config next to the cue is used instead of the database config
+        local_config = real_cue_files[i][:-3] + 'ps3config'
         disc_id = real_disc_ids[i]
-        if disc_id in games and 'ps3config' in games[disc_id]:
+        if os.path.isfile(local_config):
+            print('Found an external config ', local_config)
+            with open(local_config, 'rb') as f:
+                f.seek(8)
+                configs[i] = configs[i] + f.read()
+        elif disc_id in games and 'ps3config' in games[disc_id]:
             print('Found an external config for', disc_id)
             with open(games[disc_id]['ps3config'], 'rb') as f:
                 f.seek(8)
