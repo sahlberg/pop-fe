@@ -4676,7 +4676,11 @@ def apply_ppf_fixes(real_disc_ids, cue_files, img_files, md5_sums, subdir, tag=N
             h = md5_sums[i]
             if h in ppf_fixes[disc_id]['hashes']:
                 print('Check', ppf_fixes[disc_id]['hashes'][h])
-                if 'ppf' in ppf_fixes[disc_id]['hashes'][h]:
+                # 'ppf-<tag>' replaces 'ppf' when building for that target,
+                # e.g. 'ppf-psp' for a POPS-only fix next to a PS3 patch
+                if tag and 'ppf-' + tag in ppf_fixes[disc_id]['hashes'][h]:
+                    ppf = ppf_fixes[disc_id]['hashes'][h]['ppf-' + tag]
+                elif 'ppf' in ppf_fixes[disc_id]['hashes'][h]:
                     ppf = ppf_fixes[disc_id]['hashes'][h]['ppf']
                 if 'xdelta' in ppf_fixes[disc_id]['hashes'][h]:
                     xdelta = ppf_fixes[disc_id]['hashes'][h]['xdelta']

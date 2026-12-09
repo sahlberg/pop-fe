@@ -78412,15 +78412,28 @@ ppf_fixes = {
         'ppf': 'ppf/SLPS-01567.ppf'
     },
     'SLUS00330': {
-        'desc': 'PPF for MortalCombatTrilogy countdown issue',
+        'desc': 'Mortal Kombat Trilogy: PS3 countdown fix; on PSP, POPS mis-executes '
+                '`lwl r; lwr r; nop; LOAD r,off(r)` (a load through a pointer '
+                'just assembled by lwl/lwr) and the whole PSP dies when the fight '
+                'starts. Every instance in the game executable is rewritten in '
+                'place to an equivalent sequence (pointer moved to $at, or an '
+                'independent instruction moved into the nop). The PSP gets this '
+                'INSTEAD of the PS3 patch.',
         'hashes': {
-            # rev 1.0
+            # Mortal Kombat Trilogy (USA) -- rev 1.0.  PSP: 58 sites, UNTESTED
             '404300c056206584a74ad0ecba1b290a': {
-                'ppf': 'ppf/SLUS-00330.ppf'            # PS3
+                'ppf': 'ppf/SLUS-00330.ppf',           # PS3
+                'ppf-psp': 'ppf/SLUS-00330-psp.ppf',
             },
-            # rev 1.1
+            # Mortal Kombat Trilogy (USA) (Rev 1) -- PSP: 58 sites, verified on
+            # hardware 2026-12-09 (PSP Slim, ARK): two full rounds, no hang
             '12131037d60bdfcbc870c84b97e70a35': {
-                'ppf': 'ppf/SLUS-00330 (Rev 1).ppf'    # PS3
+                'ppf': 'ppf/SLUS-00330 (Rev 1).ppf',   # PS3
+                'ppf-psp': 'ppf/SLUS-00330-rev1-psp.ppf',
+            },
+            # Mortal Kombat Trilogy (USA) (Beta) (1996-09-25) -- PSP: 48 sites, UNTESTED
+            '7021ad45fd4edbeb1efabf85a8c67df2': {
+                'ppf-psp': 'ppf/SLUS-00330-beta-psp.ppf',
             },
         },
     },
@@ -78496,8 +78509,44 @@ ppf_fixes = {
         'tags': ['psp',],
     },
     'SLES00528': {
-        'desc': 'PPF for MortalCombatTrilogy countdown issue',
-        'ppf': 'ppf/SLES-00528.ppf'                    # PS3
+        'desc': 'Mortal Kombat Trilogy: PS3 countdown fix; on PSP, POPS mis-executes '
+                '`lwl r; lwr r; nop; LOAD r,off(r)` (a load through a pointer '
+                'just assembled by lwl/lwr) and the whole PSP dies when the fight '
+                'starts. Every instance in the game executable is rewritten in '
+                'place to an equivalent sequence (pointer moved to $at, or an '
+                'independent instruction moved into the nop). The PSP gets this '
+                'INSTEAD of the PS3 patch.',
+        'ppf': 'ppf/SLES-00528.ppf',                   # PS3
+        'hashes': {
+            # Mortal Kombat Trilogy (Europe) -- PSP: 58 sites, UNTESTED
+            '8c0589937bd0eb44bcb8c9020b5f5e35': {
+                'ppf-psp': 'ppf/SLES-00528-psp.ppf',
+            },
+        },
+    },
+    'SLES02509': {
+        'desc': 'Mortal Kombat Trilogy (Midway Classics): same POPS lwl/lwr '
+                'mis-execution as SLUS-00330; 58 sites located by instruction '
+                'pattern; UNTESTED.',
+        'hashes': {
+            # Mortal Kombat Trilogy (Europe) (Midway Classics)
+            '2f12668430f20be174f17e7d12e547f6': {
+                'ppf-psp': 'ppf/SLES-02509-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLPS00791': {
+        'desc': 'Mortal Kombat Trilogy (Japan): same POPS lwl/lwr '
+                'mis-execution as SLUS-00330; 58 sites located by instruction '
+                'pattern; UNTESTED.',
+        'hashes': {
+            # Mortal Kombat Trilogy (Japan)
+            'e48d7658fe97c71429d7a7bb94723b87': {
+                'ppf-psp': 'ppf/SLPS-00791-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
     },
     'SLES00053': {
         'desc': 'PPF for PS1 BIOS issue on PS3',
