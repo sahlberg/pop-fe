@@ -4040,6 +4040,10 @@ def get_disc_id(cue, real_cue_file, tmp, is_psp=False):
 
     if not rid:
         print('DISC NOT IN DATABASE', md5)
+        print('*' * 72)
+        print('*** WARNING: THIS PROBABLY MEANS THAT THE DUMP IS BAD!')
+        print('*** CHECK YOUR DISC IMAGE AGAINST REDUMP.ORG BEFORE REPORTING PROBLEMS.')
+        print('*' * 72)
         print('Trying SYSTEM.CNF lookup')
         try:
             bc.writetrack(1, tmp)
