@@ -108,19 +108,23 @@ jobs:
       - name: Install ATRACDENC
         run:   |
           Invoke-WebRequest -OutFile atracdenc-x86_0.1.1.zip https://github.com/dcherednik/atracdenc/releases/download/0.1.1/atracdenc-win-x86_0.1.1.zip
-          unzip -j atracdenc-x86_0.1.1 -x README.TXT
+          Expand-Archive atracdenc-x86_0.1.1.zip -DestinationPath _atracdenc
+          Get-ChildItem _atracdenc -Recurse -Filter atracdenc.exe | Copy-Item -Destination .
       - name: Install FFMPEG
         run:   |
           Invoke-WebRequest -OutFile ffmpeg-release-essentials.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
-          unzip -j ffmpeg-release-essentials.zip -x */doc/* -x */presets/* -x */README.txt -x */LICENSE -x */bin/ffplay.exe -x */bin/ffprobe.exe
+          Expand-Archive ffmpeg-release-essentials.zip -DestinationPath _ffmpeg
+          Get-ChildItem _ffmpeg -Recurse -Filter ffmpeg.exe | Copy-Item -Destination .
       - name: Install LibCrypt Patcher
         run:   |
           Invoke-WebRequest -OutFile libcrypt-patcher-v1.0.9-windows-x86_64-static.zip https://github.com/alex-free/libcrypt-patcher/releases/download/v1.0.9/libcrypt-patcher-v1.0.9-windows-x86_64-static.zip
-          unzip -j libcrypt-patcher-v1.0.9-windows-x86_64-static.zip */lcp.exe
+          Expand-Archive libcrypt-patcher-v1.0.9-windows-x86_64-static.zip -DestinationPath _lcp
+          Get-ChildItem _lcp -Recurse -Filter lcp.exe | Copy-Item -Destination .
       - name: Install PSX-Undither
         run:   |
           Invoke-WebRequest -OutFile psx-undither-v1.0-windows-i686-static.zip https://github.com/alex-free/psx-undither/releases/download/v1.0/psx-undither-v1.0-windows-i686-static.zip
-          unzip -j psx-undither-v1.0-windows-i686-static.zip */psxund.exe
+          Expand-Archive psx-undither-v1.0-windows-i686-static.zip -DestinationPath _psxund
+          Get-ChildItem _psxund -Recurse -Filter psxund.exe | Copy-Item -Destination .
       - name: Build pop-fe
         run:   |
           pyinstaller --add-data "PS3LOGO.DAT;." --collect-all yt_dlp pop-fe.py
