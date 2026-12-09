@@ -91,7 +91,7 @@ It is a kernel module (`PSP_MODULE_INFO("pslog", 0x1007, 1, 0)`) built with
 | drain thread (prio 0x0C) | whenever head ≠ tail: writes a batch stamp `{0xFE<<24\|batch, PSP µs, head, vcount}` and then the new records **raw** to `host0:/ps1log.bin`; otherwise sleeps 1 ms | no formatting on the PSP. 1 ms latency because a dying PSP takes the unsent tail with it |
 | heartbeat (main thread, 1/s) | appends to `pslog.txt`: ms, vcount, a sampled RAM checksum, the PS1 vector words at `0x80000080`, the ring address/head/tail, user threads with status and run clocks | shows the system is alive and the plugin is draining |
 | reference dumps | `ram15.bin` (PS1 RAM at 15 s); at 60 s, if no hang yet, `ram60.bin` + `ref_kram.bin` | healthy states to diff a hang against |
-| watchdog (prio 0x0A) | arms 25 s after POPS appears; every 250 ms takes a sparse signature of PS1 RAM (every 16th word); if it is unchanged for **4 s**: hang | a running game changes RAM every frame (stack, pad buffers, ordering tables) |
+| watchdog (prio 0x0A) | arms 25 s after POPS appears; every 250 ms takes a sparse signature of PS1 RAM (every 16th word); if it is unchanged for **4 s**: hang. Paused while a system dialog thread (`SceDialog*`, `ScePafJob`: the HOME menu) exists; the hang handler suspends only non-`Sce*` user threads | a running game changes RAM every frame (stack, pad buffers, ordering tables) |
 | hang report | thread snapshots A and B 1 s apart (status, wait object, run clocks, kernel debug status), suspends all user threads (POPS), snapshot C, writes `hang.txt` (and `ms0:/seplugins/pslog_hang.txt`) | A vs B tells POPS spinning (clocks rise) from blocked (and on what) from gone. Suspending makes the dumps consistent |
 | hang dumps | `hang_ps1ram.bin` (2 MB), `hang_scratch.bin` (PSP `0x00010000`, 16 KB), `hang_vram.bin`, `hang_kram.bin` (`0x88000000`, 4 MB), `hang_uram.bin` (`0x88800000`, 24 MB), then `hang_dumps.txt` | all copied through a bounce buffer; each region is logged to ms0 **before** it is read, so a crash names its culprit |
 | beacon (kernel alarm, 100 ms, interrupt context) | paints a 32×32 square at the top left (pixels 8..39) of the displayed framebuffer, blinking at 1 Hz | timer interrupts outlive threads, USB and the memory stick: the last instrument standing. Only visible once POPS stops repainting |
@@ -285,8 +285,11 @@ python3 pops-analysis/pslog/pslog_decode.py ps1log.bin > decoded.txt
    checks and repairs the stick's FAT before copying (crashes leave it dirty),
    byte-compares the copy, and checks again. Give every variant its own folder.
 3. **Run:** the PSP leaves USB mode, the cable stays in, `usbhostfs_pc` is running, and
-   the tester plays to the failure point. Don't open the HOME menu: POPS pauses the guest,
-   which looks exactly like a hang. Keep the game out of its attract/demo mode, which can
+   the tester plays to the failure point. The HOME menu pauses the guest. pslog v7 and
+   later treat that as a deliberate pause, and never suspend system (`Sce*`) threads.
+   v6 and earlier fired the watchdog after 4 s in the HOME menu. They then suspended
+   the menu's own threads, so the menu froze, a reset never finished, and the PSP had
+   to be power-cycled. Keep the game out of its attract/demo mode, which can
    trigger your probes. The tester reports what was on screen, the audio, the beacon
    colours, and whether the PSP powered off.
 4. **Collect:** decode, then move every file into an archive directory named for the outcome
