@@ -2,8 +2,16 @@
 
 Method distilled from three investigations: Star Wars Episode I: The Phantom
 Menace (SOLVED -- POPS large-copy cache bug), Destruction Derby 2 (SOLVED --
-unbounded ordering-table index), Mortal Kombat Trilogy (PARKED -- guest side
-exhausted).  Read this before starting a fourth.
+unbounded ordering-table index), Mortal Kombat Trilogy (SOLVED -- POPS 3.71+
+mis-executes `lwl r; lwr r; nop; LOAD r,off(r)`).  Read this before starting a
+fourth.
+
+MKT was parked as "guest side exhausted" for months.  What solved it was a better
+instrument, not a better theory: USB telemetry from the running game (a log ring
+the PPF adds to the game, a PSP kernel plugin that sends it to the PC, and
+RAM dumps at the moment of the hang), followed by gate bisection.  That method
+is the `pops-hang-hunt` skill (`.claude/skills/pops-hang-hunt/SKILL.md`).  **Use
+it from the start** -- the screen-bar telemetry in section 1 is now the fallback.
 
 The constraint that shapes everything: **POPS cannot be patched.**  The only
 deliverable is a PPF against the game's disc.  So every question has to be
@@ -77,14 +85,29 @@ the shape is dictated by the **PPF-only constraint**, not by whose bug it is. So
 do not let "but this is clearly POPS's fault" (or the reverse) steer the search;
 it does not change what the fix will look like.
 
-### The prediction this makes about MKT
+### MKT: the third case broke the shape
 
-MKT already shows markers 1 and 2: the CPU stops rather than loops, and it works
-on POPS 3.52 but not later. By the corollary above, **MKT's number is in POPS**,
-and the next move on it is not more guest-side probing -- that side is exhausted
--- but a **diff of POPS 3.52 against a failing version, looking for a changed
-threshold or limit**. That is a concrete, testable consequence of the shape, and
-it is where MKT should resume.
+MKT showed markers 1 and 2: the CPU stops rather than loops, and it works on
+POPS 3.52 but not later.  This section used to predict that MKT's number was
+therefore in POPS and that the next step was a diff of POPS 3.52 against a
+failing version.  **That prediction was wrong.**  There was no threshold.  POPS
+3.71+ mis-executes one four-instruction pattern -- an unaligned pointer load
+(`lwl r; lwr r`), a one-`nop` gap, then a load through that same register --
+and the load returns garbage.  In MKT the garbage made a number-display process
+leave its wait loop, and the PSP died a few milliseconds later.  The fix renames
+the pointer to `$at`, or fills the gap, at 58 sites.
+
+What it changes in this playbook:
+
+- **"Version-dependent" means the change is in POPS, not that it is a limit.**
+  It can be a mis-executed instruction sequence.  Markers 3 and 4 (a scalar
+  threshold, a fix that divides a quantity) are not universal.
+- **"Guest side exhausted" was a statement about the instruments.**  The
+  screen probes could not see it; USB telemetry with RAM dumps and gate
+  bisection found it in about a day.
+- **The rarity explanation was code style**: MKT is hand-written Midway asm with
+  an unaligned-load macro (1623 lwl/lwr pairs); 20 other games had zero hits.
+  `tools/lwlpair_scan.py` now checks for it in seconds -- run it on every game.
 
 
 ## 0. Cheap discriminators, before any work
@@ -117,7 +140,14 @@ that would break hundreds of games is wrong no matter how well it fits.
 ## 1. Build a telemetry channel before theorising
 
 Step one of debugging anything opaque is a channel to observe the running system,
-not a theory.  On a real PSP with no debugger, that channel is the screen.
+not a theory.  On a real PSP the best channel is **USB telemetry** -- the
+`pops-hang-hunt` skill: a log ring the game writes (added by the PPF), the
+`pslog.prx` kernel plugin that drains it to the PC over `usbhostfs`, a heartbeat,
+a hang watchdog, and RAM dumps at the hang.  It is what solved MKT, Monkey Hero
+and Eggs of Steel.
+
+Where that is not available, the fallback channel is the screen.  The rules
+below are what screen-bar telemetry cost to learn.
 
 - **Paint with GP0(02h) fill-rectangle** straight to the framebuffer.  It ignores
   the game's own draw state, so it works even from inside an interrupt handler.
@@ -298,10 +328,16 @@ for `Check {...}` / `Patchfile is a PPF3.0 patch`.
 
 ## 9. Guest-side elimination is finite -- and running out is informative
 
-For both MKT and DD2 the guest side was eventually exhausted: every mechanism the
-game could be responsible for was eliminated, nothing was in a bad state, and the
-CPU stopped rather than looping (the vblank ISR stopped with it, which closes the
+For DD2 the guest side was eventually exhausted: every mechanism the game could
+be responsible for was eliminated, nothing was in a bad state, and the CPU
+stopped rather than looping (the vblank ISR stopped with it, which closes the
 entire "the game is spinning" category).
+
+Be careful with "exhausted", though.  MKT was declared exhausted too, on the
+evidence of screen probes, and it was wrong: USB telemetry with RAM dumps at the
+hang found a corrupt value in a guest register within a day.  "Exhausted" is
+only ever exhausted *with the instruments you had*.  Before concluding it, get
+the USB channel working.
 
 That is not failure, it is a result: it relocates the bug into POPS and means the
 fix must be a *perturbation* that keeps the guest away from the trigger, not a
