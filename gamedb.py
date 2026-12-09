@@ -78197,6 +78197,36 @@ themes = {
 }
 
 ppf_fixes = {
+    'SLPM86083': {
+        'desc': 'Hello Charlie!! (Japanese Eggs of Steel): same two PSP faults as '
+                'SLUS-00751 (half-column MDEC DMA that POPS never completes; '
+                're-entrant Getstat completion dropped by the CD callback lock); '
+                'the same ten words, located by pattern; UNTESTED.',
+        'hashes': {
+            # Hello Charlie!! (Japan)
+            '87d9a1b6d97e7811070a6957e11ba3e5': {
+                'ppf-psp': 'ppf/SLPM-86083-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLUS00751': {
+        'desc': 'Eggs of Steel: on PSP the intro movie is black and the game '
+                'never gets past it. (1) POPS moves MDEC output in whole '
+                'macroblocks, so the game\'s half-column DMA (7.5 macroblocks) '
+                'overshoots and never completes; each slice is made a whole '
+                'column. (2) After a Setmode the CD callback sends Getstat from '
+                'inside itself; POPS answers at once, the answer re-enters the '
+                'locked callback and is dropped, and CD loading stops; the '
+                'Getstat settle wait is skipped.',
+        'hashes': {
+            # Eggs of Steel - Charlie's Eggcellent Adventure (USA) -- hardware-tested on PSP
+            '2a9c0adc213b8e1471bd8976cf241ee6': {
+                'ppf-psp': 'ppf/SLUS-00751-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
     'SLES02618': {
         'desc': "Brunswick Circuit Pro Bowling 2 (Europe): same POPS stale "
                 "stack-argument read as SLUS-00856, same seven-word fix, shifted by "
