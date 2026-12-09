@@ -11879,6 +11879,10 @@ games = {
         'pic0': 'https://images.launchbox-app.com/2480e882-97cd-4775-83f5-b3deb00f2240.png',
         'manual': 'https://www.videogamemanual.com/ps1/Monkey%20Hero%20(USA).pdf',
     },
+    'SLUS80765': {
+    	'id': 'SLUS80765',
+	'title': "MONKEY HERO (TRADE DEMO)",
+    },
     'SLUS00930': {
         'url': "games/U/M/SLUS-00930.html",
     	'id': 'SLUS00930',
@@ -78544,6 +78548,44 @@ ppf_fixes = {
             # Mortal Kombat Trilogy (Japan)
             'e48d7658fe97c71429d7a7bb94723b87': {
                 'ppf-psp': 'ppf/SLPS-00791-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLUS00765': {
+        'desc': 'Monkey Hero: on PSP the menu room and in-game textures are noise '
+                'and flash. The game sends prebuilt GPU streams (texture and '
+                'palette uploads, VRAM fills) pre-cut into linked-list packets; '
+                'POPS mis-reads a 3-word GP0 header split across a packet '
+                'boundary and dumps the rest of the frame into VRAM. The stream '
+                'linker is replaced by one that keeps each header in one '
+                'packet (same GPU words, only the boundaries move).',
+        'hashes': {
+            # Monkey Hero (USA) -- hardware-tested on PSP
+            '07fd6c2caf2c70ec59f417f5ad3d8157': {
+                'ppf-psp': 'ppf/SLUS-00765-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLES00979': {
+        'desc': 'Monkey Hero (Europe): same POPS split-GP0-header bug as '
+                'SLUS-00765; the same linker fix, located by pattern; UNTESTED.',
+        'hashes': {
+            # Monkey Hero (Europe) (En,Fr,De,It)
+            '3335f6a6a6f23dace46d124f26a2b33f': {
+                'ppf-psp': 'ppf/SLES-00979-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLUS80765': {
+        'desc': 'Monkey Hero (USA) (Trade Demo): same POPS split-GP0-header bug '
+                'as SLUS-00765; the same linker fix, located by pattern; UNTESTED.',
+        'hashes': {
+            # Monkey Hero (USA) (Trade Demo)
+            '4d5f0b249aeb1d60b6ca14afe5d0c3b0': {
+                'ppf-psp': 'ppf/SLUS-80765-psp.ppf',
             },
         },
         'tags': ['psp',],
