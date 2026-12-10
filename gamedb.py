@@ -57950,6 +57950,17 @@ games = {
         'snd0': 'https://www.youtube.com/watch?v=ecQiaMUtw6E&list=PL7wKx1YpR-lyCgXmXqLiPm6Aen9la6zo_&index=1',
         'ps3config': 'ps3configs/Koudelka/SLUS-01051.BIN',
     },
+    'SLPM80490': {
+        'url': "games/J/K/SLPS-02460.html",
+    	'id': 'SLPM80490',
+	'title': "KOUDELKA (Taikenban)",
+        'pic0': 'https://images.launchbox-app.com/01883c27-9bca-4e74-8ce0-653f1a689332.png',
+        'pic0-scaling': 0.8,
+        'pic0-offset': (0.2, 0.3),
+        'pic1': 'https://images.launchbox-app.com/887f38ea-cf19-48f7-b779-36a7e8e03b37.jpg',
+        'snd0': 'https://www.youtube.com/watch?v=ecQiaMUtw6E&list=PL7wKx1YpR-lyCgXmXqLiPm6Aen9la6zo_&index=1',
+        'ps3config': 'ps3configs/Koudelka/SLUS-01051.BIN',
+    },
     'SCPS45441': {
         'url': "games/J/K/SCPS-45441.html",
     	'id': 'SCPS45441',
@@ -78743,5 +78754,330 @@ ppf_fixes = {
             },
         },
         'tags': ['psp',],
+    },
+    'SLUS01051': {
+        'desc': "Koudelka hangs in battle (issue #311, most often when the Inverse appears): "
+                "the sound driver waits for bit 1 (SPU DMA busy) of a flag halfword, but the "
+                "main thread updates that halfword with unprotected lhu/ori/sh while a sound "
+                "bank upload is in flight, so the DMA-complete interrupt's clear can be lost "
+                "and the wait spins for ever. The waiter now polls the current-request pointer "
+                "(flag+0x168), which is non-zero exactly while a transfer is in flight. Two "
+                "words. The same 12-instruction waiter is on every disc of every release and "
+                "was located by pattern. UNTESTED: awaiting confirmation from the #311 reporters.",
+        'hashes': {
+            # Koudelka (USA) (Disc 1)
+            'd7e724f406ca7145332d55320754d4c9': {
+                'ppf': 'ppf/SLUS-01051.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLUS01100': {
+        'desc': "Koudelka (USA) disc 2: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (USA) (Disc 2)
+            'c946b40d313cdebaad9aea39bde7b348': {
+                'ppf': 'ppf/SLUS-01051.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLUS01101': {
+        'desc': "Koudelka (USA) disc 3: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (USA) (Disc 3)
+            '504db40d2d739714d33cc4a2d5319876': {
+                'ppf': 'ppf/SLUS-01051.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLUS01102': {
+        'desc': "Koudelka (USA) disc 4: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (USA) (Disc 4)
+            '7d9814b78e2bf4c0fdecdafee8ed8121': {
+                'ppf': 'ppf/SLUS-01051.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES02897': {
+        'desc': "Koudelka (Europe) disc 1: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Europe) (Disc 1)
+            '4644d60361161a52212dd9053413626d': {
+                'ppf': 'ppf/SLES-02897.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES12897': {
+        'desc': "Koudelka (Europe) disc 2: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Europe) (Disc 2)
+            'a00cdc548e99d59b13e299dce769680b': {
+                'ppf': 'ppf/SLES-02897.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES22897': {
+        'desc': "Koudelka (Europe) disc 3: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Europe) (Disc 3)
+            '9cd01443686d19677c6b51b8ae19aef3': {
+                'ppf': 'ppf/SLES-02897.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES32897': {
+        'desc': "Koudelka (Europe) disc 4: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Europe) (Disc 4)
+            '137c2512d55e9d6174fe4685bf553860': {
+                'ppf': 'ppf/SLES-02897.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES02898': {
+        'desc': "Koudelka (France) disc 1: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (France) (Disc 1)
+            'f7ba56cd83cd6e562a1e6fbae9017a41': {
+                'ppf': 'ppf/SLES-02898.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES12898': {
+        'desc': "Koudelka (France) disc 2: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (France) (Disc 2)
+            '9365bedf3e97af74683bf1cb09efc0bd': {
+                'ppf': 'ppf/SLES-02898.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES22898': {
+        'desc': "Koudelka (France) disc 3: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (France) (Disc 3)
+            'f8caab5e56c56586f7831bd0e0479538': {
+                'ppf': 'ppf/SLES-02898.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES32898': {
+        'desc': "Koudelka (France) disc 4: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (France) (Disc 4)
+            'a92d8bf0c0fd803944f27a8954e95d0e': {
+                'ppf': 'ppf/SLES-02898.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES02899': {
+        'desc': "Koudelka (Germany) disc 1: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Germany) (Disc 1)
+            '0db827c110e3fc946c6cb857c2327a1d': {
+                'ppf': 'ppf/SLES-02899.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES12899': {
+        'desc': "Koudelka (Germany) disc 2: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Germany) (Disc 2)
+            '2c4941240a276e690bb3e4b40800c7b7': {
+                'ppf': 'ppf/SLES-02899.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES22899': {
+        'desc': "Koudelka (Germany) disc 3: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Germany) (Disc 3)
+            '3b8295186d9e4dc75a8cff1d6c23282d': {
+                'ppf': 'ppf/SLES-02899.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES32899': {
+        'desc': "Koudelka (Germany) disc 4: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Germany) (Disc 4)
+            '31b67c51fc9c2077ad9e505b84d43af3': {
+                'ppf': 'ppf/SLES-02899.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES02900': {
+        'desc': "Koudelka (Italy) disc 1: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Italy) (Disc 1)
+            'd46620d1aeac999febd8fa314310f6cd': {
+                'ppf': 'ppf/SLES-02900.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES12900': {
+        'desc': "Koudelka (Italy) disc 2: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Italy) (Disc 2)
+            '527ffd91fbb96e7fd81a1faac2a66404': {
+                'ppf': 'ppf/SLES-02900.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES22900': {
+        'desc': "Koudelka (Italy) disc 3: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Italy) (Disc 3)
+            'a99877f51cc2dba389af1e3c55703f86': {
+                'ppf': 'ppf/SLES-02900.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES32900': {
+        'desc': "Koudelka (Italy) disc 4: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Italy) (Disc 4)
+            'e8ee605ff40f4c8923aa3ec53c83119c': {
+                'ppf': 'ppf/SLES-02900.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES02901': {
+        'desc': "Koudelka (Spain) disc 1: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Spain) (Disc 1)
+            '70a4760a959a130704ad129f3cda7e86': {
+                'ppf': 'ppf/SLES-02901.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES12901': {
+        'desc': "Koudelka (Spain) disc 2: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Spain) (Disc 2)
+            '27f44a9796f11563206f786793f4abbe': {
+                'ppf': 'ppf/SLES-02901.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES22901': {
+        'desc': "Koudelka (Spain) disc 3: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Spain) (Disc 3)
+            'f67254f02b0e917b460e0b89c76484fa': {
+                'ppf': 'ppf/SLES-02901.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLES32901': {
+        'desc': "Koudelka (Spain) disc 4: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Spain) (Disc 4)
+            '827f6feb3a7e90296b40209a98acc06e': {
+                'ppf': 'ppf/SLES-02901.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLPS02460': {
+        'desc': "Koudelka (Japan) disc 1: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Japan) (Disc 1)
+            'ed7b55c8b694c9a7024020b3683a0829': {
+                'ppf': 'ppf/SLPS-02460.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLPS02461': {
+        'desc': "Koudelka (Japan) disc 2: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Japan) (Disc 2)
+            '3e284168570724bbd6f76d81b413bc1c': {
+                'ppf': 'ppf/SLPS-02460.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLPS02462': {
+        'desc': "Koudelka (Japan) disc 3: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Japan) (Disc 3)
+            '4bf057deebc92e7287df395b77787f21': {
+                'ppf': 'ppf/SLPS-02460.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLPS02463': {
+        'desc': "Koudelka (Japan) disc 4: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Japan) (Disc 4)
+            'b0044826bfb471b588564751bde8612b': {
+                'ppf': 'ppf/SLPS-02460.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
+    },
+    'SLPM80490': {
+        'desc': "Koudelka (Japan) Taikenban demo: same SPU-transfer wait fix as SLUS01051 "
+                "(issue #311), located by pattern. UNTESTED.",
+        'hashes': {
+            # Koudelka (Japan) (Demo 2) (Taikenban)
+            '66aa1ecdf196dea4e27af5152fe4a8a4': {
+                'ppf': 'ppf/SLPM-80490.ppf',
+            },
+        },
+        'tags': ['psp', 'ps3',],
     }
 }
