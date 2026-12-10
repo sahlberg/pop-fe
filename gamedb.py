@@ -78262,6 +78262,56 @@ games = {
         'pic0': None,
         'pic1': None,
     },
+    #
+    # Discs in the PSBBN PS1 database (Redump) that were missing from db.py.
+    #
+    'SLPM80529': {
+        'id': 'SLPM80529',
+        'title': "MY HOME DREAM 2 - NIWATSUKI IKKODATE DE, IKOU! [TAIKENBAN]",
+        'url': "games/J/M/SLPS-02470.html",
+        'pic0': 'https://images.launchbox-app.com/2f0b70a9-ad23-45c3-860e-73bba3c4d935.png',
+    },
+    'SLPM80546': {
+        'id': 'SLPM80546',
+        'title': "PACA PACA PASSION 2 [TAIKENBAN]",
+        'icon0': None,
+        'pic0': None,
+        'pic1': None,
+    },
+    'SLPM80125': {
+        'id': 'SLPM80125',
+        'title': "RECIPRO HEAT 5000 [TAIKENBAN]",
+        'icon0': None,
+        'pic0': None,
+        'pic1': None,
+    },
+    'PCPX96051': {
+        'id': 'PCPX96051',
+        'title': "MIRUMIRU PLAYSTATION VOL. 4 [DISC 1]",
+        'icon0': None,
+        'pic0': None,
+        'pic1': None,
+    },
+    'PCPX96197': {
+        'id': 'PCPX96197',
+        'title': "MIRUMIRU PLAYSTATION VOL. 44",
+        'icon0': None,
+        'pic0': None,
+        'pic1': None,
+    },
+    'SLED01379': {
+        'id': 'SLED01379',
+        'title': "KICK OFF WORLD [GREECE] [DEMO]",
+        'url': "games/P/K/SLES-01039.html",
+        'pic0': 'https://images.launchbox-app.com/0c241a75-c80a-452e-9a6c-bdfa2a865415.png',
+    },
+    'SLED02232': {
+        'id': 'SLED02232',
+        'title': "R/C STUNT COPTER [GERMANY] [DEMO]",
+        'url': "games/P/R/SLES-01459.html",
+        'pic0': 'https://images.launchbox-app.com/731334c6-8880-4a0b-aa12-dea791e55379.png',
+        'pic1': 'https://images.launchbox-app.com/aae91231-859b-4121-9446-2a8093031546.jpg',
+    },
 }
 
 
