@@ -79456,7 +79456,8 @@ ppf_fixes = {
     },
     'SLUS01100': {
         'desc': "Koudelka (USA) disc 2: same SPU-transfer wait fix as SLUS01051 "
-                "(issue #311), located by pattern. UNTESTED.",
+                "(issue #311), located by pattern. Confirmed by the #311 "
+                "reporters to fix the hang.",
         'hashes': {
             # Koudelka (USA) (Disc 2)
             'c946b40d313cdebaad9aea39bde7b348': {
@@ -79467,7 +79468,8 @@ ppf_fixes = {
     },
     'SLUS01101': {
         'desc': "Koudelka (USA) disc 3: same SPU-transfer wait fix as SLUS01051 "
-                "(issue #311), located by pattern. UNTESTED.",
+                "(issue #311), located by pattern. Confirmed by the #311 "
+                "reporters to fix the hang.",
         'hashes': {
             # Koudelka (USA) (Disc 3)
             '504db40d2d739714d33cc4a2d5319876': {
@@ -79478,7 +79480,8 @@ ppf_fixes = {
     },
     'SLUS01102': {
         'desc': "Koudelka (USA) disc 4: same SPU-transfer wait fix as SLUS01051 "
-                "(issue #311), located by pattern. UNTESTED.",
+                "(issue #311), located by pattern. Confirmed by the #311 "
+                "reporters to fix the hang.",
         'hashes': {
             # Koudelka (USA) (Disc 4)
             '7d9814b78e2bf4c0fdecdafee8ed8121': {
