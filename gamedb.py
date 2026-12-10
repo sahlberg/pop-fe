@@ -79445,7 +79445,8 @@ ppf_fixes = {
                 "(flag+0x168), which is non-zero exactly while a transfer is in flight. Two "
                 "words. The same 12-instruction waiter is on every disc of every release and "
                 "was located by pattern. Confirmed by the #311 reporters to fix the hang, so "
-                "the ps3config workaround (which broke FMVs) is no longer used.",
+                "the ps3config workaround (which broke FMVs) is no longer used. Also tested "
+                "on PSP (POPS): no hangs.",
         'hashes': {
             # Koudelka (USA) (Disc 1)
             'd7e724f406ca7145332d55320754d4c9': {
