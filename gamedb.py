@@ -78331,6 +78331,26 @@ games = {
 }
 
 
+class _Games(dict):
+    """games{} that never raises KeyError.
+
+    A disc can be in db.py (so it has an id) without having an entry here.
+    Looking such an id up returns a copy of the UNKN00000 entry that keeps
+    the disc's own id, so it builds as an unknown game (no title, no art)
+    instead of crashing.  The copy is stored, so later changes to it (e.g.
+    pic0 scaling set from the GUI) are kept.  `id in games` is unaffected
+    until the first lookup.
+    """
+    def __missing__(self, key):
+        entry = dict(self['UNKN00000'])
+        entry['id'] = key
+        self[key] = entry
+        return entry
+
+
+games = _Games(games)
+
+
 libcrypt = {
     'SCES00311': {'magic_word': 34730, 'url': 'http://redump.org/disc/592/'},
     'SCES01431': {'magic_word': 25927, 'url': 'http://redump.org/disc/29818/'},

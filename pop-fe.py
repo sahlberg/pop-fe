@@ -2237,7 +2237,7 @@ def get_pic1_from_game(game_id, game, cue):
         return None
 
 def get_pic1_from_bc(game_id, game, cue):
-    if game_id[:4] == 'UNKN':
+    if game_id[:4] == 'UNKN' or 'url' not in games[game_id]:
         return Image.new("RGBA", (80, 80), (255,255,255,0))
     
     path = games[game_id]['url'][:-5].replace('games', 'images/hires')
@@ -2249,7 +2249,7 @@ def get_pic1_from_bc(game_id, game, cue):
     return Image.open(io.BytesIO(ret.content))
 
 def get_icon0_from_disc(game_id, game, cue, filename):
-    if game_id[:4] == 'UNKN':
+    if game_id[:4] == 'UNKN' or 'url' not in games[game_id]:
         return Image.new("RGBA", (80, 80), (255,255,255,0))
     
     path = games[game_id]['url'][:-5].replace('games', 'images/hires')
