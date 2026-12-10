@@ -1131,7 +1131,7 @@ disc_by_md5 = {'000c285ff98c05712009ef3ea6505f43': {'exe': 'SLPM_803.21', 'id': 
  '1981379f07ccd9ccbf62aac21673624d': {'exe': 'SLPM_801.21', 'id': 'SLPM80121', 'title': 'Rockman X4, Rockman 8 - Metal Heroes, Rockman - Battle & Chase (Japan) (Demo)', 'vct': b'1997060411040300$'},
  '1984b210b5754cc2e9aaaa3920f1f216': {'exe': 'SLPM_801.94', 'id': 'SLPS02588', 'title': 'Myaon o Sagase (Japan)', 'vct': b'1997112600000000$'},
  '1985d96eade50a143d6e3074a48d4f80': {'exe': 'SLES_022.21', 'id': 'SLES02221', 'title': 'Suzuki Alstare Challenge (France)', 'vct': b'1999120811450000$'},
- '198808ce03f373be3d968c6391fb5f06': {'id': 'SLES03986', 'title': 'CT Special Forces - Back to Hell (Europe) (En,Fr,De,Es,It,Nl)', 'vct': b'2003093013282400$'},
+ '198808ce03f373be3d968c6391fb5f06': {'exe': 'SLES_041.23', 'id': 'SLES04123', 'title': 'CT Special Forces - Back to Hell (Europe) (En,Fr,De,Es,It,Nl)', 'vct': b'2003093013282400$'},
  '198813a523d5faacac8065518f964b4b': {'exe': 'SLES_036.39', 'id': 'SLES03639', 'title': "Disney's Goofy's Fun House (Germany)", 'vct': b'1901092517494400$'},
  '198ae7c9974437979226f2db2fca9ee6': {'exe': 'SLES_000.00', 'id': 'SLES02853', 'title': "Frogger 2 - Swampy's Revenge (Europe) (Beta) (2000-02-04)", 'vct': b'0000011811000000\x00'},
  '198f21a6ba7d1328542ee05c40a1902f': {'exe': 'SLUS_002.35', 'id': 'SLUS00235', 'title': 'Iron Man & X-O Manowar in Heavy Metal (USA)', 'vct': b'1996100610000000\x00'},
