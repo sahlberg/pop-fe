@@ -38844,6 +38844,13 @@ games = {
         'pic1': 'https://cdn.britannica.com/35/197935-050-A7E61875/Tiger-Woods-2002.jpg',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/Tiger%20Woods%2099%20PGA%20Tour%20Golf%20%28USA%29_jp2.zip',
     },
+    'SLES01675': {
+        'url': "games/P/T/SLES-01674.html",
+        'id': 'SLES01675',
+        'title': "TIGER WOODS 99 - USA TOUR GOLF",
+        'pic0': 'https://images.launchbox-app.com/58e5d81f-9c77-4459-9f96-d2357f343df0.png',
+        'pic1': 'https://cdn.britannica.com/35/197935-050-A7E61875/Tiger-Woods-2002.jpg',
+    },
     'SLES02551': {
         'url': "games/P/T/SLES-02551.html",
     	'id': 'SLES02551',
