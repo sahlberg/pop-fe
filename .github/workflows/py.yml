@@ -112,8 +112,15 @@ jobs:
           Get-ChildItem _atracdenc -Recurse -Filter atracdenc.exe | Copy-Item -Destination .
       - name: Install FFMPEG
         run:   |
-          Invoke-WebRequest -OutFile ffmpeg-release-essentials.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
-          Expand-Archive ffmpeg-release-essentials.zip -DestinationPath _ffmpeg
+          # www.gyan.dev is one small host that sometimes answers 503 for a
+          # while: retry it, then fall back to BtbN's static build on GitHub.
+          try {
+            Invoke-WebRequest -OutFile ffmpeg.zip -MaximumRetryCount 3 -RetryIntervalSec 20 https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
+          } catch {
+            Write-Warning "www.gyan.dev failed ($_); using BtbN's build from GitHub"
+            Invoke-WebRequest -OutFile ffmpeg.zip -MaximumRetryCount 3 -RetryIntervalSec 20 https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip
+          }
+          Expand-Archive ffmpeg.zip -DestinationPath _ffmpeg
           Get-ChildItem _ffmpeg -Recurse -Filter ffmpeg.exe | Copy-Item -Destination .
       - name: Install LibCrypt Patcher
         run:   |
