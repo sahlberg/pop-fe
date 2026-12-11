@@ -16525,6 +16525,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://www.videogamemanual.com/ps1/X-Files,%20The%20(USA).pdf',
+        'pspconfig': "pspconfigs/The X-Files/SLUS-00915.bin",
     },
     'SLUS00949': {
         'url': "games/U/T/SLUS-00915.html",
@@ -16534,6 +16535,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://www.videogamemanual.com/ps1/X-Files,%20The%20(USA).pdf',
+        'pspconfig': "pspconfigs/The X-Files/SLUS-00949.bin",
     },
     'SLUS00950': {
         'url': "games/U/T/SLUS-00915.html",
@@ -16543,6 +16545,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://www.videogamemanual.com/ps1/X-Files,%20The%20(USA).pdf',
+        'pspconfig': "pspconfigs/The X-Files/SLUS-00950.bin",
     },
     'SLUS00951': {
         'url': "games/U/T/SLUS-00915.html",
@@ -16552,6 +16555,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://www.videogamemanual.com/ps1/X-Files,%20The%20(USA).pdf',
+        'pspconfig': "pspconfigs/The X-Files/SLUS-00951.bin",
     },
     'SLUS00275': {
         'url': "games/U/T/SLUS-00275.html",
@@ -38547,6 +38551,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-01565.bin",
     },
     'SCES11565': {
         'url': "games/P/T/SCES-01565.html",
@@ -38556,6 +38561,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-11565.bin",
     },
     'SCES21565': {
         'url': "games/P/T/SCES-01565.html",
@@ -38565,6 +38571,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-21565.bin",
     },
     'SCES31565': {
         'url': "games/P/T/SCES-01565.html",
@@ -38574,6 +38581,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-31565.bin",
     },
     'SCES01566': {
         'url': "games/P/T/SCES-01566.html",
@@ -38583,6 +38591,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-01566.bin",
     },
     'SCES11566': {
         'url': "games/P/T/SCES-01566.html",
@@ -38592,6 +38601,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-11566.bin",
     },
     'SCES21566': {
         'url': "games/P/T/SCES-01566.html",
@@ -38601,6 +38611,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-21566.bin",
     },
     'SCES31566': {
         'url': "games/P/T/SCES-01566.html",
@@ -38610,6 +38621,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-31566.bin",
     },
     'SCES01567': {
         'url': "games/P/T/SCES-01567.html",
@@ -38619,6 +38631,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-01567.bin",
     },
     'SCES11567': {
         'url': "games/P/T/SCES-01567.html",
@@ -38628,6 +38641,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-11567.bin",
     },
     'SCES21567': {
         'url': "games/P/T/SCES-01567.html",
@@ -38637,6 +38651,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-21567.bin",
     },
     'SCES31567': {
         'url': "games/P/T/SCES-01567.html",
@@ -38646,6 +38661,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-31567.bin",
     },
     'SCES01568': {
         'url': "games/P/T/SCES-01568.html",
@@ -38655,6 +38671,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-01568.bin",
     },
     'SCES11568': {
         'url': "games/P/T/SCES-01568.html",
@@ -38664,6 +38681,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-11568.bin",
     },
     'SCES21568': {
         'url': "games/P/T/SCES-01568.html",
@@ -38673,6 +38691,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-21568.bin",
     },
     'SCES31568': {
         'url': "games/P/T/SCES-01568.html",
@@ -38682,6 +38701,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-31568.bin",
     },
     'SCES01569': {
         'url': "games/P/T/SCES-01569.html",
@@ -38691,6 +38711,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-01569.bin",
     },
     'SCES11569': {
         'url': "games/P/T/SCES-01569.html",
@@ -38700,6 +38721,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-11569.bin",
     },
     'SCES21569': {
         'url': "games/P/T/SCES-01569.html",
@@ -38709,6 +38731,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-21569.bin",
     },
     'SCES31569': {
         'url': "games/P/T/SCES-01569.html",
@@ -38718,6 +38741,7 @@ games = {
         'pic1': 'https://cdn.theatlantic.com/thumbor/KJLAYSLKzlETcF1N_ZApmLbJJcI=/2x0:2044x1149/960x540/media/img/mt/2018/09/GettyImages_857037/original.jpg',
         'snd0': 'https://www.youtube.com/watch?v=0o3gE_uw068&list=PLeksWoMUtlCWOBTpRu026flxEih8-XRb-&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/X-Files%2C%20The%20%28USA%29%20%28Disc%201%29_jp2.zip',
+        'pspconfig': "pspconfigs/The X-Files/SCES-31569.bin",
     },
     'SLES00627': {
         'url': "games/P/T/SLES-00627.html",
@@ -79765,5 +79789,278 @@ ppf_fixes = {
             },
         },
         'tags': ['psp', 'ps3',],
+    },
+    'SLUS00915': {
+        'desc': "The X-Files: on PSP the in-game movies (and the intro movies) run at "
+                "about half speed, so the XA audio stutters or drops out. Each movie "
+                "decoder calls InitGeom for every frame, and InitGeom's BIOS "
+                "exception-handler patch calls FlushCache even when the handler is already patched. "
+                "Under POPS a FlushCache throws away all of the dynarec's translated code "
+                "(8-9 times a second here; half of the PSP CPU went to recompiling). The "
+                "compare loop's 'already patched' branch now skips the FlushCache as well "
+                "as the copy: one word in the boot EXE and one in XFILES.EXE, located by "
+                "pattern on every disc. Shipped together with a pspconfig that sets "
+                "flags bit 17 (MDEC), which fixes the half-drawn intro movie. Tested on PSP: "
+                "USA disc 1 and Italy disc 1.",
+        'hashes': {
+            # X-Files, The (USA) (Disc 1)
+            'e3a7fc1a9b3a390ad709e75e9f79d786': {
+                'ppf': 'ppf/SLUS-00915.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLUS00949': {
+        'desc': "X-Files, The (USA) (Disc 2): same redundant-FlushCache fix as SLUS00915, "
+                "located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (USA) (Disc 2)
+            'e542f4c340b521f07de4a0018044f5ba': {
+                'ppf': 'ppf/SLUS-00915.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLUS00950': {
+        'desc': "X-Files, The (USA) (Disc 3): same redundant-FlushCache fix as SLUS00915, "
+                "located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (USA) (Disc 3)
+            '4c99e26f356b85ae8fa2ed95eecfc35f': {
+                'ppf': 'ppf/SLUS-00915.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLUS00951': {
+        'desc': "X-Files, The (USA) (Disc 4): same redundant-FlushCache fix as SLUS00915, "
+                "located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (USA) (Disc 4)
+            '3724190d308e95b2d244f760b6b292f5': {
+                'ppf': 'ppf/SLUS-00915.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES01565': {
+        'desc': "X-Files, The (Europe, Australia) (Disc 1): same redundant-FlushCache fix "
+                "as SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (Europe, Australia) (Disc 1)
+            '3a05ebd7bff70809665eba4d0c99e4e3': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES11565': {
+        'desc': "X-Files, The (Europe, Australia) (Disc 2): same redundant-FlushCache fix "
+                "as SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (Europe, Australia) (Disc 2)
+            '90a850a04b1b924c621250b904b4e6b0': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES21565': {
+        'desc': "X-Files, The (Europe, Australia) (Disc 3): same redundant-FlushCache fix "
+                "as SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (Europe, Australia) (Disc 3)
+            '9c3cc29633bda0267499d1f1417c1128': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES31565': {
+        'desc': "X-Files, The (Europe, Australia) (Disc 4): same redundant-FlushCache fix "
+                "as SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (Europe, Australia) (Disc 4)
+            '49a475fdf8c2cae723b15be64eae08ad': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES01566': {
+        'desc': "X-Files, The (France) (Disc 1): same redundant-FlushCache fix as "
+                "SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (France) (Disc 1)
+            'd54352c2b364ca5488518b0bb4d7818c': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES11566': {
+        'desc': "X-Files, The (France) (Disc 2): same redundant-FlushCache fix as "
+                "SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (France) (Disc 2)
+            'b882f41a90bd03cfe047c45c66352635': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES21566': {
+        'desc': "X-Files, The (France) (Disc 3): same redundant-FlushCache fix as "
+                "SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (France) (Disc 3)
+            'f178ffe24ce7bb625c626623767ac9db': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES31566': {
+        'desc': "X-Files, The (France) (Disc 4): same redundant-FlushCache fix as "
+                "SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (France) (Disc 4)
+            '2ecce07c985794e2cc5f69e5da427bb0': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES01567': {
+        'desc': "X-Files, The (Germany) (Disc 1): same redundant-FlushCache fix as "
+                "SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (Germany) (Disc 1)
+            '355d9d8731bbf7d0a0c11ae9938448c5': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES11567': {
+        'desc': "X-Files, The (Germany) (Disc 2): same redundant-FlushCache fix as "
+                "SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (Germany) (Disc 2)
+            '913d4216b2d431ee1425ea5f8cdd7eac': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES21567': {
+        'desc': "X-Files, The (Germany) (Disc 3): same redundant-FlushCache fix as "
+                "SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (Germany) (Disc 3)
+            '6a68fadfbceb0d6bf830ce26e7e24e6b': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES31567': {
+        'desc': "X-Files, The (Germany) (Disc 4): same redundant-FlushCache fix as "
+                "SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (Germany) (Disc 4)
+            '65035404fe50061d4aaf7de51e73076d': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES01568': {
+        'desc': "X-Files, The (Italy) (Disc 1): same redundant-FlushCache fix as "
+                "SLUS00915, located by pattern. Tested on PSP.",
+        'hashes': {
+            # X-Files, The (Italy) (Disc 1)
+            'bc1daf7c9755bd83d8ebc956d2bb8563': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES11568': {
+        'desc': "X-Files, The (Italy) (Disc 2): same redundant-FlushCache fix as "
+                "SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (Italy) (Disc 2)
+            'df4a74ee283dc74b83126aa6e52ebcd8': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES21568': {
+        'desc': "X-Files, The (Italy) (Disc 3): same redundant-FlushCache fix as "
+                "SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (Italy) (Disc 3)
+            'de1c07684b3b3543d972c72fd855341b': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES31568': {
+        'desc': "X-Files, The (Italy) (Disc 4): same redundant-FlushCache fix as "
+                "SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (Italy) (Disc 4)
+            '228c0a28eda768262009303a9fd0fc8e': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES01569': {
+        'desc': "X-Files, The (Spain) (Disc 1): same redundant-FlushCache fix as "
+                "SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (Spain) (Disc 1)
+            '9bbcbfbd7ebb071dae0142e262ad97d0': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES11569': {
+        'desc': "X-Files, The (Spain) (Disc 2): same redundant-FlushCache fix as "
+                "SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (Spain) (Disc 2)
+            'd39aeba28b94c8561522a14caa53c955': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES21569': {
+        'desc': "X-Files, The (Spain) (Disc 3): same redundant-FlushCache fix as "
+                "SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (Spain) (Disc 3)
+            '2acdc458cd34f4e640220300a182bfb9': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SCES31569': {
+        'desc': "X-Files, The (Spain) (Disc 4): same redundant-FlushCache fix as "
+                "SLUS00915, located by pattern. UNTESTED.",
+        'hashes': {
+            # X-Files, The (Spain) (Disc 4)
+            '04daaee4d19217093022df3770a483cf': {
+                'ppf': 'ppf/SCES-01565.ppf',
+            },
+        },
+        'tags': ['psp',],
     }
 }
