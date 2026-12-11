@@ -79812,7 +79812,7 @@ ppf_fixes = {
     },
     'SLUS00949': {
         'desc': "X-Files, The (USA) (Disc 2): same redundant-FlushCache fix as SLUS00915, "
-                "located by pattern. UNTESTED.",
+                "located by pattern.",
         'hashes': {
             # X-Files, The (USA) (Disc 2)
             'e542f4c340b521f07de4a0018044f5ba': {
@@ -79823,7 +79823,7 @@ ppf_fixes = {
     },
     'SLUS00950': {
         'desc': "X-Files, The (USA) (Disc 3): same redundant-FlushCache fix as SLUS00915, "
-                "located by pattern. UNTESTED.",
+                "located by pattern.",
         'hashes': {
             # X-Files, The (USA) (Disc 3)
             '4c99e26f356b85ae8fa2ed95eecfc35f': {
@@ -79834,7 +79834,7 @@ ppf_fixes = {
     },
     'SLUS00951': {
         'desc': "X-Files, The (USA) (Disc 4): same redundant-FlushCache fix as SLUS00915, "
-                "located by pattern. UNTESTED.",
+                "located by pattern.",
         'hashes': {
             # X-Files, The (USA) (Disc 4)
             '3724190d308e95b2d244f760b6b292f5': {
