@@ -12,6 +12,8 @@
  *   bit2  savestate diagnostics (diag.c): count POPS display/ctrl calls
  *   bit3  with bit2: dump POPS's image at start, and user memory, VRAM and
  *         scratchpad 3 s into the first PS-button menu
+ *   bit4  with bit2: savestates in the PS-button menu (savestate.c, menu.c);
+ *         off by itself on a POPS build the menu patch does not know
  */
 #include <pspkernel.h>
 #include <pspiofilemgr.h>
@@ -110,7 +112,7 @@ static int user_main(int argc, char **argv)
 	if (slash)
 		slash[1] = 0;
 
-	lputs("pop-fe launcher v18\n");
+	lputs("pop-fe launcher v19\n");
 	lputs("argv0=");
 	lputs(argc > 0 ? argv[0] : "(none)");
 	lputs("\n");
@@ -164,6 +166,16 @@ static int user_main(int argc, char **argv)
 
 		menu_ret = t ? ss_menu_install(t) : -100;
 		sceKernelChangeThreadPriority(0, 0x20);
+		/*
+		 * The menu patch knows one POPS build and checks every word it
+		 * changes.  On any other POPS it changes nothing: then run the
+		 * game exactly as without savestates, no hooks at all.
+		 */
+		if (menu_ret < 0) {
+			lhex("savestates off, menu_install", menu_ret);
+			flags &= ~(4 | 8 | 16);
+			lflush(ka.dir);
+		}
 	}
 
 	if (flags & 4) {

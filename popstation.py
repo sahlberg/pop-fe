@@ -2541,6 +2541,8 @@ class popstation(object):
         self._complevel = 1
         # PS3 only: compress ISO blocks with LZRC instead of storing them raw
         self._ps3_lzrc = False
+        # DATA.PSP to write instead of Sony's launcher (None: Sony's)
+        self._datapsp = None
         self._no_pstitleimg = False
         self._disc_ids = ['SLUS00000']
         self._game_title = 'TITLE'
@@ -2725,6 +2727,14 @@ class popstation(object):
                   'writing an uncompressed image instead')
             value = False
         self._ps3_lzrc = value
+
+    @property
+    def datapsp(self):
+        return self._datapsp
+
+    @datapsp.setter
+    def datapsp(self, value):
+        self._datapsp = value
 
     @property
     def no_pstitleimg(self):
@@ -3388,6 +3398,8 @@ class popstation(object):
 
         # datapspbody is 30632 in size in our example
         _dpsplen = 30632
+        if self._datapsp and len(self._datapsp) > _dpsplen:
+            _dpsplen = len(self._datapsp)
         x = curoffs + _dpsplen
         # add padding
         if x % 0x10000:
@@ -3417,7 +3429,7 @@ class popstation(object):
             print('Writing SND0.AT3') if self._verbose else None
             fh.write(self._snd0)
 
-        fh.write(_datapspbody)
+        fh.write(self._datapsp if self._datapsp else _datapspbody)
 
         # Start of DATA.PSAR
         if not self._no_pstitleimg:

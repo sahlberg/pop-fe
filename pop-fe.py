@@ -3090,7 +3090,7 @@ def get_toc_from_cue(cue_file):
     return toc
 
 
-def generate_pbp(dest_file, disc_ids, game_title, icon0, pic0, pic1, cue_files, img_files, aea_files, snd0=None, whole_disk=True, subchannels=[], configs=None, logo=None, no_pstitleimg=False, subdir = './'):
+def generate_pbp(dest_file, disc_ids, game_title, icon0, pic0, pic1, cue_files, img_files, aea_files, snd0=None, whole_disk=True, subchannels=[], configs=None, logo=None, no_pstitleimg=False, subdir = './', psp_savestates=False):
     print('Create PBP file for', game_title) if verbose else None
 
     SECTLEN = 2352
@@ -3099,6 +3099,10 @@ def generate_pbp(dest_file, disc_ids, game_title, icon0, pic0, pic1, cue_files, 
     p.disc_ids = disc_ids
     p.game_title = game_title
     p.subchannels = subchannels
+    if psp_savestates:
+        import datapsp_savestate
+        p.datapsp = datapsp_savestate.datapsp()
+        print('DATA.PSP: pop-fe launcher with savestates (EXPERIMENTAL)')
     if no_pstitleimg:
         p.no_pstitleimg = no_pstitleimg
     if configs:
@@ -3140,7 +3144,7 @@ def generate_pbp(dest_file, disc_ids, game_title, icon0, pic0, pic1, cue_files, 
         True
 
     
-def create_psp(dest, disc_ids, real_disc_ids, game_title, icon0, pic0, pic1, cue_files, real_cue_files, img_files, mem_cards, aea_files, subdir = './', snd0=None, no_pstitleimg=False, watermark=False, subchannels=[], manual=None, use_cdda=False, logo=None, no_libcrypt=None, psx_undither=None, force_ntsc=False, cdda=False, swap_disc=False):
+def create_psp(dest, disc_ids, real_disc_ids, game_title, icon0, pic0, pic1, cue_files, real_cue_files, img_files, mem_cards, aea_files, subdir = './', snd0=None, no_pstitleimg=False, watermark=False, subchannels=[], manual=None, use_cdda=False, logo=None, no_libcrypt=None, psx_undither=None, force_ntsc=False, cdda=False, swap_disc=False, psp_savestates=False):
     EMPTY_CONFIG = bytes([
         0x70,0x00,0x07,0x06,0x00,0x00,0x06,0x06,                 
                                                 0x00,0x00,0x00,0x00,
@@ -3313,7 +3317,7 @@ def create_psp(dest, disc_ids, real_disc_ids, game_title, icon0, pic0, pic1, cue
     if len(disc_ids) > 1:
         no_pstitleimg = False
 
-    generate_pbp(dest_file, disc_ids, game_title, icon0, pic0, pic1, cue_files, img_files, aea_files, snd0=snd0_data, whole_disk=whole_disk, subchannels=subchannels, configs=configs, logo=logo, no_pstitleimg=no_pstitleimg, subdir=subdir)
+    generate_pbp(dest_file, disc_ids, game_title, icon0, pic0, pic1, cue_files, img_files, aea_files, snd0=snd0_data, whole_disk=whole_disk, subchannels=subchannels, configs=configs, logo=logo, no_pstitleimg=no_pstitleimg, subdir=subdir, psp_savestates=psp_savestates)
 
     if manual:
         print('Installing manual as', f + '/DOCUMENT.DAT')
@@ -5031,6 +5035,11 @@ if __name__ == "__main__":
                     help='Use the ps1_newemu emulator (only valid for PS3 PKG, overrides other configs)')
     parser.add_argument('--swap-discs', action='store_true',
                     help='Enable swap_discs option (only valid for PS3 PKG)')
+    parser.add_argument('--psp-savestates', action='store_true',
+                        help='EXPERIMENTAL: add Save State/Load State to the PSP\'s '
+                        'PS-button menu (one slot, SSTATE0.BIN next to the EBOOT). '
+                        'Only the POPS of ARK on a PSP-1000 for now; elsewhere the '
+                        'game runs as usual')
     parser.add_argument('--ps3-no-lzrc', action='store_true',
                     help='Do not LZRC-compress the disc image in PS3 PKGs')
     parser.add_argument('files', nargs='*')
@@ -5309,7 +5318,7 @@ if __name__ == "__main__":
         snd0 = None
 
     if args.psp_dir:
-        create_psp(args.psp_dir, disc_ids, real_disc_ids, game_title, icon0, pic0, pic1, cue_files, real_cue_files, img_files, mem_cards, aea_files, snd0=snd0, subdir=subdir, watermark=args.watermark, subchannels=subchannels, manual=psp_manual, use_cdda=args.psp_use_cdda, logo=logo, no_libcrypt=args.no_libcrypt, psx_undither=args.psx_undither)
+        create_psp(args.psp_dir, disc_ids, real_disc_ids, game_title, icon0, pic0, pic1, cue_files, real_cue_files, img_files, mem_cards, aea_files, snd0=snd0, subdir=subdir, watermark=args.watermark, subchannels=subchannels, manual=psp_manual, use_cdda=args.psp_use_cdda, logo=logo, no_libcrypt=args.no_libcrypt, psx_undither=args.psx_undither, psp_savestates=args.psp_savestates)
     if args.ps2_dir:
         create_ps2(args.ps2_dir, disc_ids, game_title, icon0, pic1, cue_files, img_files, subdir=subdir)
     if args.ps3_pkg:
