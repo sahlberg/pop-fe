@@ -1,6 +1,6 @@
 # pop-fe DATA.PSP launcher (user mode, no libc).  Toolchain: /data/sahlberg/PSP/pspdev
 TARGET = datapsp
-OBJS = main.o diag.o savestate.o menu.o sjlj.o imports.o
+OBJS = main.o diag.o savestate.o menu.o rawfix.o lzrcfix.o sjlj.o imports.o
 
 CFLAGS = -Os -G0 -Wall -fno-builtin
 ASFLAGS = $(CFLAGS)

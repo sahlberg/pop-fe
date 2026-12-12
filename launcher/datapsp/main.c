@@ -2,18 +2,23 @@
  * pop-fe DATA.PSP launcher.
  *
  * Does what Dark_AleX's "complex" launcher does (ask popsman to load POPS for
- * this EBOOT) and, before that, optionally loads POPFEK.PRX, a kernel module,
- * from the EBOOT's own folder.  Everything it does is logged to LAUNCH.TXT in
- * that folder.
+ * this EBOOT), then patches POPS in memory, in user mode.  Everything it does
+ * is logged to LAUNCH.TXT in the EBOOT's folder.  README.md lists the base
+ * features every build must keep.
  *
  * pop-fe patches popfe_cfg[1] in the built DATA.PSP to select features:
- *   bit0  load and start POPFEK.PRX
- *   bit1  ask POPFEK to put POPS's own LZRC block decoder back
+ *   bit0  OBSOLETE: load POPFEK.PRX (ARK-only kernel helper).  With bit1
+ *         it does the decoder fix instead of lzrcfix.c.  Do not use.
+ *   bit1  put POPS's own LZRC block decoder back (lzrcfix.c, user mode).
+ *         BASE FEATURE: see README.md; any change here must keep it working.
  *   bit2  savestate diagnostics (diag.c): count POPS display/ctrl calls
  *   bit3  with bit2: dump POPS's image at start, and user memory, VRAM and
  *         scratchpad 3 s into the first PS-button menu
  *   bit4  with bit2: savestates in the PS-button menu (savestate.c, menu.c);
  *         off by itself on a POPS build the menu patch does not know
+ *   bit5  let POPS read raw 0x9300 blocks (rawfix.c).  BASE FEATURE: see
+ *         README.md; any change here must keep it working.
+ *   bit6  with bit5: log raw_calls to LAUNCH.TXT every 30 s for 5 minutes
  */
 #include <pspkernel.h>
 #include <pspiofilemgr.h>
@@ -112,7 +117,7 @@ static int user_main(int argc, char **argv)
 	if (slash)
 		slash[1] = 0;
 
-	lputs("pop-fe launcher v22\n");
+	lputs("pop-fe launcher v25\n");
 	lputs("argv0=");
 	lputs(argc > 0 ? argv[0] : "(none)");
 	lputs("\n");
@@ -140,7 +145,7 @@ static int user_main(int argc, char **argv)
 	 * An LZRC EBOOT needs POPFEK to put POPS's own decoder back; without
 	 * it popcorn's deflate path hard-locks the PSP.  Exit instead.
 	 */
-	if ((flags & 2) && !popfek_ok) {
+	if ((flags & 3) == 3 && !popfek_ok) {
 		lputs("LZRC needs POPFEK, which did not start: exiting\n");
 		lflush(ka.dir);
 		scePopsManExitVSHKernel(0x80000004);
@@ -155,11 +160,44 @@ static int user_main(int argc, char **argv)
 	 * soon after it starts: outrank it so nothing of POPS runs between
 	 * LoadModule returning and the patch, and do no I/O before it.
 	 */
-	if (flags & 16)
+	if (flags & (2 | 16 | 32))
 		sceKernelChangeThreadPriority(0, 0x10);
 	ret = scePopsManLoadModule(argc > 0 ? argv[0] : "", 1);
 	if (ret < 0)
 		scePopsManExitVSHKernel(0x80000004);
+	/*
+	 * BASE FEATURES (lzrcfix.c, rawfix.c, README.md): POPS must not run
+	 * between LoadModule returning and these, so no I/O before them and
+	 * keep the raised priority until they are done.  Do not move or
+	 * reorder this.
+	 */
+	{
+		int lz = 0, raw = 0;
+
+		if ((flags & 3) == 2)
+			lz = lzrc_install();
+		if (flags & 32)
+			raw = raw_install();
+		if (!(flags & 16))
+			sceKernelChangeThreadPriority(0, 0x20);
+		if ((flags & 3) == 2) {
+			lhex("lzrc_install", lz);
+			/*
+			 * An LZRC EBOOT with popcorn's deflate call left in
+			 * hard-locks the PSP: go back to the XMB instead.
+			 */
+			if (lz < 0) {
+				lputs("LZRC decoder not restored: exiting\n");
+				lflush(ka.dir);
+				scePopsManExitVSHKernel(0x80000004);
+				sceKernelExitDeleteThread(0);
+			}
+		}
+		if (flags & 32)
+			lhex("raw_install", raw);
+		if (flags & (2 | 32))
+			lflush(ka.dir);
+	}
 	if (flags & 16) {
 		u32 t = ss_find_pops();
 
@@ -185,6 +223,18 @@ static int user_main(int argc, char **argv)
 		lhex("menu_install", menu_ret);
 		lhex("diag_ret", diag_install(ka.dir));
 		lflush(ka.dir);
+	}
+
+	/* how many raw blocks POPS has read through raw_read (bit6: log it) */
+	if ((flags & 32) && (flags & 64)) {
+		int i;
+
+		for (i = 1; i <= 10; i++) {
+			sceKernelDelayThread(30 * 1000 * 1000);
+			lhex("t_30s", i);
+			lhex("raw_calls", raw_calls());
+			lflush(ka.dir);
+		}
 	}
 
 	sceKernelExitDeleteThread(0);

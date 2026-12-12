@@ -23,4 +23,7 @@ u32 ss_find_pops(void);
 int ss_menu_install(u32 text);
 int ss_menu_added(void);
 int ss_menu_site(u32 site);
+int raw_install(void);
+int lzrc_install(void);
+int raw_calls(void);
 #endif

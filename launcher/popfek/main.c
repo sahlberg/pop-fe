@@ -116,6 +116,14 @@ static int handler(SceModule *mod)
 		}
 		g_final = _lw(g_site);
 	}
+	/*
+	 * POPS is done with: take the handler out again, so it is not called
+	 * for the modules loaded while the game exits, after this module's
+	 * code may be gone.  (The PS-button hangs first blamed on this were
+	 * a CONFIG.BIN written by the savestate menu: see datapsp/menu.c.)
+	 */
+	if (pops)
+		sctrlHENSetStartModuleHandler(g_prev);
 	return ret;
 }
 
@@ -126,7 +134,7 @@ static void write_log(int pass)
 	int i, n;
 
 	loglen = 0;
-	lputs("popfek v3\n");
+	lputs("popfek v4\n");
 	lhex("pass", pass);
 	lhex("flags", g_args.flags);
 	lhex("prev_handler", (u32)g_prev);
@@ -221,5 +229,7 @@ int module_start(SceSize args, void *argp)
 
 int module_stop(SceSize args, void *argp)
 {
+	if (!g_pops_seen)
+		sctrlHENSetStartModuleHandler(g_prev);
 	return 0;
 }

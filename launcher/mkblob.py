@@ -14,6 +14,11 @@ import sys
 
 here = os.path.dirname(os.path.abspath(__file__))
 prx = open(os.path.join(here, 'datapsp', 'datapsp.prx'), 'rb').read()
+# Base feature (datapsp/README.md): never ship a launcher without rawfix
+if b'pop-fe RAWFIX' not in prx:
+    sys.exit('datapsp.prx has no RAWFIX tag: rawfix.c is a base feature, see datapsp/README.md')
+if b'pop-fe LZRCFIX' not in prx:
+    sys.exit('datapsp.prx has no LZRCFIX tag: lzrcfix.c is a base feature, see datapsp/README.md')
 if prx.count(struct.pack('<I', 0x434C4650)) != 1:
     sys.exit('PFLC config word not found exactly once')
 b64 = base64.b64encode(prx).decode()
