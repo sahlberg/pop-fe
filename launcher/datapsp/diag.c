@@ -141,10 +141,11 @@ static int dump_region(const char *name, u32 addr, u32 len)
 	return w;
 }
 
-/* menu-loop controller sites measured on the PSP-1000's POPS (ssdiag1) */
+/* menu-loop controller sites, from the POPS layout menu.c matched (none
+ * if savestates are off, so the flag-bit3 menu dump needs bit4 too) */
 static int is_menu_site(u32 site)
 {
-	return site == 0x028010 || site == 0x034c30;
+	return ss_menu_site(site);
 }
 
 static int w_vblank_cb(void)

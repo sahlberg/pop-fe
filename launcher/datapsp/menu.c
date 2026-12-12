@@ -1,9 +1,8 @@
 /*
  * "Savestates" entry in POPS's PS-button menu (launcher flag bit4).
  *
- * Offsets are for the POPS that ARK runs on the PSP-1000 (module info at
- * text+0x3d694), found in the ssdiag5 menu dump.  Every word we patch is
- * checked first; on any mismatch nothing is patched.
+ * Offsets are per POPS build (g_layouts).  Every word we patch is checked
+ * first; if no build's checks pass, nothing is patched.
  *
  * POPS's main menu is a list of at most 8 items built once at boot by
  * add_item(label, action, pos), with 8-slot arrays indexed by position,
@@ -26,31 +25,80 @@
 #define ST_SAVE		60
 #define ST_LOAD		61
 
-#define OFF_ADD_ITEM	0x284ec
-#define OFF_ADD_CALL	0x29e00	/* jal add_item(5, 21, n): Reset Game */
-#define OFF_CLOSE	0x24fd8
-#define OFF_BACK_CALL	0x30f58	/* jal close(state) in the main-item case */
-#define OFF_X3		0x30fa8	/* bne a0,v0(3) -> end, then j case3 */
-#define OFF_CASE3	0x3102c
-#define OFF_X46		0x30fe4	/* bnel a0,v0(46) -> end, then j case46 */
-#define OFF_CASE46	0x3108c
-#define OFF_GENERIC	0x30f3c	/* the shared main-item case */
-#define OFF_NOOP	0x33708	/* no-op case */
-#define OFF_END		0x3370c	/* after the switch */
-#define OFF_LBL7_BEQ	0x2540c	/* draw: beq s3,7 (screenshot enable test) */
-#define OFF_RENDER	0x369e8	/* render a label into its texture */
-#define OFF_JT_LOGIC	0xfe988
-#define OFF_JT_DRAWA	0xfe658
-#define OFF_JT_DRAWB	0xfe7ac
-#define OFF_DRAWTAB	0xfd840	/* {tex, width} per label */
-#define OFF_STRTAB	0xf3d04	/* {len, ptr} per string, 87 per language */
-#define OFF_LANG	0x163610
-#define OFF_STATE	0x14d090
-#define OFF_COUNT	0x14d098
-#define OFF_REV		0x14ecd0	/* action%10 -> pos */
-#define OFF_L2P		0x14ecf0	/* label -> pos */
-#define OFF_P2L		0x14ed10	/* pos -> label */
-#define OFF_ACT		0x14ed30	/* pos -> action */
+/*
+ * Where things are in each POPS build (offsets from its text address).
+ * 01g: 6.61 pops_01g (PSP-1000), from the ssdiag5 menu dump.  03g: 6.61
+ * pops_03g (PSP-2000/3000: 02g is the same file), ported from 01g by
+ * launcher/port_menu_offsets.py.  The install tries each table's checks.
+ */
+struct layout {
+	const char *name;
+	u32 add_item;	/* add_item(label, action, pos) */
+	u32 add_call;	/* jal add_item(5, 21, n): Reset Game, last of the init */
+	u32 close;	/* close(state) */
+	u32 back_call;	/* jal close(state) in the main-item case */
+	u32 x3;		/* bne a0,v0(3) -> end, then j case3 */
+	u32 case3;
+	u32 x46;	/* bnel a0,v0(46) -> end, then j case46 */
+	u32 case46;
+	u32 generic;	/* the shared main-item case */
+	u32 noop;	/* no-op case */
+	u32 end;	/* after the switch */
+	u32 lbl7_beq;	/* draw: beq s3,7 (screenshot enable test) */
+	u32 render;	/* render a label into its texture */
+	u32 jt_logic, jt_drawa, jt_drawb;
+	u32 drawtab;	/* {tex, width} per label */
+	u32 strtab;	/* {len, ptr} per string, 87 per language */
+	u32 lang;
+	u32 state, count;
+	u32 rev;	/* action%10 -> pos */
+	u32 l2p;	/* label -> pos */
+	u32 p2l;	/* pos -> label */
+	u32 act;	/* pos -> action */
+	u32 peek1, peek2;	/* ctrl peek calls that run only in the menu */
+};
+
+static const struct layout g_layouts[] = {
+	{ "01g", 0x284ec, 0x29e00, 0x24fd8, 0x30f58, 0x30fa8, 0x3102c,
+	  0x30fe4, 0x3108c, 0x30f3c, 0x33708, 0x3370c, 0x2540c, 0x369e8,
+	  0xfe988, 0xfe658, 0xfe7ac, 0xfd840, 0xf3d04, 0x163610,
+	  0x14d090, 0x14d098, 0x14ecd0, 0x14ecf0, 0x14ed10, 0x14ed30,
+	  0x28010, 0x34c30 },
+	{ "03g", 0x28af0, 0x2a404, 0x254e4, 0x31c3c, 0x31c8c, 0x31d10,
+	  0x31cc8, 0x31d70, 0x31c20, 0x344f8, 0x344fc, 0x25918, 0x37a24,
+	  0xffa98, 0xff768, 0xff8bc, 0xfe900, 0xf4dc4, 0x164710,
+	  0x14e190, 0x14e198, 0x14fdd4, 0x14fdf4, 0x14fe14, 0x14fe34,
+	  0x28614, 0x35c3c },
+};
+#define NLAYOUT (int)(sizeof(g_layouts) / sizeof(g_layouts[0]))
+
+static const struct layout *L;	/* the one that matched */
+
+#define OFF_ADD_ITEM	(L->add_item)
+#define OFF_ADD_CALL	(L->add_call)
+#define OFF_CLOSE	(L->close)
+#define OFF_BACK_CALL	(L->back_call)
+#define OFF_X3		(L->x3)
+#define OFF_CASE3	(L->case3)
+#define OFF_X46		(L->x46)
+#define OFF_CASE46	(L->case46)
+#define OFF_GENERIC	(L->generic)
+#define OFF_NOOP	(L->noop)
+#define OFF_END		(L->end)
+#define OFF_LBL7_BEQ	(L->lbl7_beq)
+#define OFF_RENDER	(L->render)
+#define OFF_JT_LOGIC	(L->jt_logic)
+#define OFF_JT_DRAWA	(L->jt_drawa)
+#define OFF_JT_DRAWB	(L->jt_drawb)
+#define OFF_DRAWTAB	(L->drawtab)
+#define OFF_STRTAB	(L->strtab)
+#define OFF_LANG	(L->lang)
+#define OFF_STATE	(L->state)
+#define OFF_COUNT	(L->count)
+#define OFF_REV		(L->rev)
+#define OFF_L2P		(L->l2p)
+#define OFF_P2L		(L->p2l)
+#define OFF_ACT		(L->act)
 
 int ss_setjmp(u32 *ctx) __attribute__((returns_twice));
 void ss_add_tramp(void);
@@ -299,12 +347,20 @@ static int is_j_to(u32 off, u32 dst_off)
  * Right after POPS is loaded, before popsmain builds its menu.  Returns
  * 1 if patched, <0 if this POPS does not match (nothing patched).
  */
-int ss_menu_install(u32 text)
+/* branch at off: opcode and registers (hi16), and its target */
+static int is_branch_to(u32 off, u32 hi16, u32 dst_off)
+{
+	u32 w = W(off);
+
+	return (w & 0xffff0000) == hi16 &&
+	       off + 4 + ((u32)(int)(short)(w & 0xffff) << 2) == dst_off;
+}
+
+/* 0 if every word layout L expects is there, else which check failed */
+static int layout_check(void)
 {
 	u32 lui3, lui46;
 
-	T = text;
-	lhex("menu_count_at_install", W(OFF_COUNT));
 	if (!is_jal_to(OFF_ADD_CALL, OFF_ADD_ITEM) ||
 	    W(OFF_ADD_CALL - 4) != 0x24050015 ||	/* li a1,21 */
 	    W(OFF_ADD_CALL - 8) != 0x24040005)		/* li a0,5 */
@@ -312,11 +368,11 @@ int ss_menu_install(u32 text)
 	if (!is_jal_to(OFF_BACK_CALL, OFF_CLOSE))
 		return -2;
 	lui3 = W(OFF_X3 + 4);
-	if (W(OFF_X3) != 0x148209d8 || (lui3 >> 16) != 0x3c02 ||
+	if (!is_branch_to(OFF_X3, 0x14820000, OFF_END) || (lui3 >> 16) != 0x3c02 ||
 	    !is_j_to(OFF_X3 + 8, OFF_CASE3) || W(OFF_X3 + 12) != 0)
 		return -3;
 	lui46 = W(OFF_X46 + 4);
-	if (W(OFF_X46) != 0x548209c9 || lui46 != lui3 ||
+	if (!is_branch_to(OFF_X46, 0x54820000, OFF_END) || lui46 != lui3 ||
 	    !is_j_to(OFF_X46 + 8, OFF_CASE46) || W(OFF_X46 + 12) != 0)
 		return -4;
 	if (W(OFF_LBL7_BEQ) != 0x1262003e)
@@ -331,7 +387,27 @@ int ss_menu_install(u32 text)
 		return -7;
 	if (W(OFF_COUNT) != 0)
 		return -8;	/* the menu was already built: too late */
+	return 0;
+}
 
+int ss_menu_install(u32 text)
+{
+	u32 lui3;
+	int i, r = -1;
+
+	T = text;
+	for (i = 0; i < NLAYOUT; i++) {
+		L = &g_layouts[i];
+		r = layout_check();
+		lhex(L->name, r);
+		if (r == 0)
+			break;
+	}
+	if (r) {
+		L = 0;
+		return r;
+	}
+	lui3 = W(OFF_X3 + 4);
 	g_x_v0 = (lui3 & 0xffff) << 16;
 	g_x_end = T + OFF_END;
 
@@ -392,4 +468,10 @@ u32 ss_find_pops(void)
 int ss_menu_added(void)
 {
 	return g_added;
+}
+
+/* is this ctrl peek call site (offset in POPS text) one of the menu's? */
+int ss_menu_site(u32 site)
+{
+	return L && (site == L->peek1 || site == L->peek2);
 }
