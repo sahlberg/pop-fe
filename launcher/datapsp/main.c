@@ -112,7 +112,7 @@ static int user_main(int argc, char **argv)
 	if (slash)
 		slash[1] = 0;
 
-	lputs("pop-fe launcher v20\n");
+	lputs("pop-fe launcher v21\n");
 	lputs("argv0=");
 	lputs(argc > 0 ? argv[0] : "(none)");
 	lputs("\n");

@@ -143,7 +143,7 @@ class PopFePs3App:
         self.swap_disc = builder.get_object("swap_disc")
         tooltip.create(self.swap_disc, "Always allow swapping discs even if the game is not asking for it.")
         self.savestates = builder.get_object("savestates")
-        tooltip.create(self.savestates, "EXPERIMENTAL: add Save State / Load State to the PS-button menu.\nOne slot, stored as SSTATE0.BIN next to the EBOOT.\nOnly works with the POPS of ARK on a PSP-1000 for now;\non other PSPs the game runs as usual.")
+        tooltip.create(self.savestates, "EXPERIMENTAL: add Save State / Load State to the PS-button menu.\nOne slot, stored as SSTATE0.BIN next to the EBOOT.\nWorks on the PSP-1000, 2000, 3000 and E1000 (6.61 POPS, CFW).\nNot yet on the PSP Go: there the game runs as usual.")
         #self. = builder.get_object("")
         #tooltip.create(self. , "")
         

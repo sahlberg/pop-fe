@@ -5038,8 +5038,8 @@ if __name__ == "__main__":
     parser.add_argument('--psp-savestates', action='store_true',
                         help='EXPERIMENTAL: add Save State/Load State to the PSP\'s '
                         'PS-button menu (one slot, SSTATE0.BIN next to the EBOOT). '
-                        'Only the POPS of ARK on a PSP-1000 for now; elsewhere the '
-                        'game runs as usual')
+                        'Works on the PSP-1000, 2000, 3000 and E1000 (6.61 POPS, '
+                        'CFW); not yet on the PSP Go, where the game runs as usual')
     parser.add_argument('--ps3-no-lzrc', action='store_true',
                     help='Do not LZRC-compress the disc image in PS3 PKGs')
     parser.add_argument('files', nargs='*')
