@@ -101,6 +101,23 @@ def _inflate_block(buf, size=0x9300):
         return None
     return out
 
+DEFLATE_WARNING = ('WARNING: deflate is not kosher. This EBOOT uses a '
+                   'non-standard PSP CFW compression that is not compatible '
+                   'with PS3 or correct EBOOT compressions (Sony LZRC).')
+
+_reported_block_formats = set()
+
+def _report_block_format(fmt):
+    """Say once per run which compression an EBOOT being read uses."""
+    if fmt in _reported_block_formats:
+        return
+    _reported_block_formats.add(fmt)
+    if fmt == 'deflate':
+        print('Disc image compression: deflate (PSP CFW only)')
+        print(DEFLATE_WARNING)
+    else:
+        print('Disc image compression: LZRC (Sony standard, PSP and PS3)')
+
 def decompress_psiso_block(buf, entry):
     """Decompress a compressed PSISOIMG block, autodetecting the format.
     PSP (popstation) EBOOTs use raw deflate and checksum the decompressed
@@ -114,6 +131,8 @@ def decompress_psiso_block(buf, entry):
     for dec in decoders:
         out = dec(buf)
         if out is not None:
+            _report_block_format('LZRC' if dec is ps3_lzrc_decompress
+                                 else 'deflate')
             return out
     if not _load_ps3_lzrc():
         raise Exception('Could not decompress disc image block. It is not '
@@ -2988,6 +3007,14 @@ class popstation(object):
         fi = open(img_toc[0], 'rb')
         indexes = bytearray(0)
         print('Writing compressed image') if self._verbose else None
+        if self._complevel != 0:
+            print('Disc image compression: deflate level %d (PSP CFW only)'
+                  % self._complevel)
+            print(DEFLATE_WARNING)
+        elif self._ps3_lzrc:
+            print('Disc image compression: LZRC (Sony standard, PSP and PS3)')
+        else:
+            print('Disc image compression: none (blocks stored uncompressed)')
         offset = 0
         i = 0
 
