@@ -7,6 +7,8 @@ void lflush_now(void);
 int diag_install(const char *dir);
 extern int g_dump;
 extern int g_ss;
+extern volatile int g_ss_logging;
+extern volatile int g_vc_off;
 extern unsigned int g_pops_text;
 
 void ss_menu_peek(SceCtrlData *pad, int n);

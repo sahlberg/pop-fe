@@ -14,6 +14,7 @@
  * popsmain then longjmps into the save-time menu frame.  Same boot only.
  */
 #include <pspkernel.h>
+#include <pspdisplay.h>
 #include <pspctrl.h>
 #include <psputils.h>
 #include <pspge.h>
@@ -21,7 +22,7 @@
 #include "diag.h"
 
 #define SS_MAGIC	0x30534650	/* "PFS0" */
-#define SS_VERSION	1
+#define SS_VERSION	3
 #define SS_HDR		0x1000
 #define SS_CTX_WORDS	32
 #define NREG		3
@@ -40,9 +41,22 @@ struct ss_hdr {
 	u32 magic, version, hdr_size, pops_text, thid, nreg;
 	u32 reg[NREG][2];
 	u32 ctx[SS_CTX_WORDS];
+	u32 fp[3];		/* popsmain, cdworker, mcworker UIDs */
+	u32 time_lo, time_hi;	/* system time at save, for the log */
+	u32 vcount;		/* POPS's vblank count at save (g_vc_off applied) */
 };
 
+/*
+ * POPS keeps absolute vblank counts (sceDisplayGetVcount) as frame targets,
+ * e.g. "wait until vcount >= N" at +0x118c8/+0x12530.  The counter restarts
+ * at every boot, so after a load from an earlier-running boot POPS waited
+ * until the new counter caught up (16 s, ss9).  diag.c hooks GetVcount and
+ * adds this offset; a load sets it so POPS's count continues from the save.
+ */
+volatile int g_vc_off;
+
 int g_ss;			/* set by main.c from flag bit4 */
+volatile int g_ss_logging;	/* diag logger: start after a load */
 static char g_ssdir[256];
 static union {
 	struct ss_hdr h;
@@ -57,7 +71,7 @@ static struct { u32 a, b; } g_excl[NEXCL];
 static int g_nexcl;
 
 /* ---- SSLOG.TXT ---- */
-static char sbuf[2048];
+static char sbuf[8192];
 static int slen;
 
 static void sputs(const char *s)
@@ -111,6 +125,38 @@ static u32 ms_since(u32 t0)
 	return (sceKernelGetSystemTimeLow() - t0) / 1000;
 }
 
+/*
+ * Kernel UIDs are stored all over POPS's memory.  They came out the same
+ * on every boot (ss1-ss3), so a save from another boot can load as long
+ * as POPS's threads got the same UIDs this time: check those three.
+ */
+static void boot_fp(u32 fp[3])
+{
+	static const char *const names[3] = { "popsmain", "cdworker", "mcworker" };
+	SceUID ids[64];
+	int n, i, k;
+
+	fp[0] = fp[1] = fp[2] = 0;
+	if (sceKernelGetThreadmanIdList(SCE_KERNEL_TMID_Thread, ids,
+					sizeof(ids), &n) < 0)
+		return;
+	for (i = 0; i < n && i < 64; i++) {
+		SceKernelThreadInfo ti;
+
+		ti.size = sizeof(ti);
+		if (sceKernelReferThreadStatus(ids[i], &ti) < 0)
+			continue;
+		for (k = 0; k < 3; k++) {
+			const char *a = ti.name, *b = names[k];
+
+			while (*a && *a == *b)
+				a++, b++;
+			if (*a == *b)
+				fp[k] = ids[i];
+		}
+	}
+}
+
 /* ---- save ---- */
 int ss_save(void)
 {
@@ -124,13 +170,26 @@ int ss_save(void)
 	g_hdr.h.hdr_size = SS_HDR;
 	g_hdr.h.pops_text = g_pops_text;
 	g_hdr.h.thid = sceKernelGetThreadId();
+	boot_fp(g_hdr.h.fp);
+	{
+		SceKernelSysClock c;
+
+		sceKernelGetSystemTime(&c);
+		g_hdr.h.time_lo = c.low;
+		g_hdr.h.time_hi = c.hi;
+	}
+	g_hdr.h.vcount = sceDisplayGetVcount() + g_vc_off;
 	g_hdr.h.nreg = NREG;
 	for (r = 0; r < NREG; r++) {
 		g_hdr.h.reg[r][0] = g_reg[r].addr;
 		g_hdr.h.reg[r][1] = g_reg[r].len;
 	}
 	path_of(path, "SSTATE0.BIN");
+	ss_log("save: opening\n");
+	ss_logflush();
 	fd = sceIoOpen(path, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC, 0777);
+	shex("save_fd", fd);
+	sflush();
 	if (fd < 0)
 		return fd;
 	w = sceIoWrite(fd, &g_hdr, SS_HDR);
@@ -169,7 +228,7 @@ static void excl_add(u32 a, u32 len)
 	}
 }
 
-static void excl_build(void)
+static void __attribute__((unused)) excl_build(void)
 {
 	SceUID ids[64];
 	int n, i, j, self = sceKernelGetThreadId();
@@ -223,9 +282,164 @@ static void excl_build(void)
 	g_nexcl = j;
 }
 
-/* copy c bytes from the bounce buffer to dst, skipping excluded ranges */
-static void put_chunk(u32 dst, u32 c, int use_excl)
+/*
+ * Kernel UID translation.  A UID is (object slot << 7) | 7-bit counter;
+ * POPS's objects get the same slots on every boot, the counters differ.
+ * After a restore, a word that names a live object's slot with another
+ * counter is that object's UID from the saving boot: replace it.
+ */
+#define NUID 256
+static u32 g_uid[NUID];		/* live UIDs, sorted by slot */
+static int g_nuid;
+static u32 g_pd_lo, g_pd_hi;	/* POPS data+bss */
+static int g_nx1, g_nx2, g_nxlog;
+
+static int uidish(u32 w)
 {
+	return (w & 1) && w >= 0x01000000 && w < 0x04000000;
+}
+
+static void uid_build(void)
+{
+	SceUID ids[64];
+	SceKernelModuleInfo mi;
+	int t, n, i, j;
+
+	g_nuid = 0;
+	for (t = SCE_KERNEL_TMID_Thread; t <= SCE_KERNEL_TMID_VTimer; t++) {
+		if (sceKernelGetThreadmanIdList(t, ids, sizeof(ids), &n) < 0)
+			continue;
+		for (i = 0; i < n && i < 64 && g_nuid < NUID; i++)
+			g_uid[g_nuid++] = ids[i];
+	}
+	if (sceKernelGetModuleIdList(ids, sizeof(ids), &n) >= 0) {
+		for (i = 0; i < n && i < 64 && g_nuid < NUID; i++) {
+			g_uid[g_nuid++] = ids[i];
+			mi.size = sizeof(mi);
+			if (sceKernelQueryModuleInfo(ids[i], &mi) >= 0 &&
+			    mi.text_addr == g_pops_text) {
+				g_pd_lo = mi.text_addr + mi.text_size;
+				g_pd_hi = g_pd_lo + mi.data_size + mi.bss_size;
+			}
+		}
+	}
+	for (i = 1; i < g_nuid; i++)
+		for (j = i; j > 0 && (g_uid[j - 1] >> 7) > (g_uid[j] >> 7); j--) {
+			u32 x = g_uid[j];
+			g_uid[j] = g_uid[j - 1];
+			g_uid[j - 1] = x;
+		}
+	g_nx1 = g_nx2 = g_nxlog = 0;
+}
+
+/* the live UID in w's slot, or 0 */
+static u32 uid_live(u32 w)
+{
+	int lo = 0, hi = g_nuid - 1;
+	u32 s = w >> 7;
+
+	while (lo <= hi) {
+		int m = (lo + hi) / 2;
+		u32 ms = g_uid[m] >> 7;
+
+		if (ms == s)
+			return g_uid[m];
+		if (ms < s)
+			lo = m + 1;
+		else
+			hi = m - 1;
+	}
+	return 0;
+}
+
+static void xlog(const char *what, u32 a, u32 from, u32 to)
+{
+	if (g_nxlog++ >= 48)
+		return;
+	shex(what, a);
+	shex("  from", from);
+	shex("  to", to);
+}
+
+/* the value to restore at a, given the saved word v */
+static u32 uid_fix(u32 a, u32 v)
+{
+	u32 u, c;
+
+	if (!uidish(v))
+		return v;
+	u = uid_live(v);
+	if (u && u != v) {
+		g_nx1++;
+		xlog("uid_live", a, v, u);
+		return u;
+	}
+	/*
+	 * Not a listable object (memory blocks, file handles): keep POPS's
+	 * current one.  Its globals are in its data and in the scratchpad,
+	 * which is POPS's gp area (event flag at gp+0x3e3c, ss8).
+	 */
+	if ((a >= g_pd_lo && a < g_pd_hi) || (a >= 0x00010000 && a < 0x00014000)) {
+		c = *(volatile u32 *)a;
+		if (uidish(c) && c != v && (c >> 7) == (v >> 7)) {
+			g_nx2++;
+			xlog("uid_kept", a, v, c);
+			return c;
+		}
+	}
+	return v;
+}
+
+/*
+ * Restore only POPS's own memory: its module (text, data, bss) and
+ * popsmain's stack, which POPS uses as its arena (PS1 RAM included).
+ * Everything else in user memory belongs to system libraries (PAF, font,
+ * dialogs) whose module data is not restored; rewinding their heaps to
+ * another boot's contents killed the PSP (ss5, ss6).  Exclusions = the
+ * gaps between those two ranges.
+ */
+static u32 g_inc[2][2];
+
+static void excl_build_pops(void)
+{
+	SceKernelThreadInfo ti;
+	u32 a[2], b[2], lo = g_reg[0].addr, hi = lo + g_reg[0].len;
+	int i;
+
+	/*
+	 * Not POPS's text: the kernel writes this boot's syscall numbers into
+	 * its import stubs at load time, and a load from another boot put the
+	 * old ones back (ss7: died on the first import call after the load).
+	 * Text is code and constants; our patches there are redone each boot.
+	 */
+	a[0] = g_pd_lo;
+	b[0] = g_pd_hi;
+	ti.size = sizeof(ti);
+	sceKernelReferThreadStatus(sceKernelGetThreadId(), &ti);
+	a[1] = (u32)ti.stack;
+	b[1] = a[1] + ti.stackSize;
+	if (a[1] < a[0]) {	/* sort */
+		u32 t;
+		t = a[0]; a[0] = a[1]; a[1] = t;
+		t = b[0]; b[0] = b[1]; b[1] = t;
+	}
+	for (i = 0; i < 2; i++) {
+		g_inc[i][0] = a[i];
+		g_inc[i][1] = b[i];
+	}
+	g_nexcl = 0;
+	excl_add(lo, a[0] - lo);
+	if (a[1] > b[0])
+		excl_add(b[0], a[1] - b[0]);
+	if (hi > b[1])
+		excl_add(b[1], hi - b[1]);
+}
+
+/* copy c bytes from the bounce buffer to dst, skipping excluded ranges */
+/* region 0: user memory (exclusions + UIDs), 1: scratchpad (UIDs), 2: raw */
+static void put_chunk(u32 dst, u32 c, int region)
+{
+	int use_excl = region == 0;
 	u32 end = dst + c, a = dst;
 	int i;
 
@@ -248,8 +462,14 @@ static void put_chunk(u32 dst, u32 c, int use_excl)
 			if (!stop)
 				continue;
 		}
-		for (; a < stop; a += 4)
-			*(volatile u32 *)a = g_bounce[(a - dst) / 4];
+		if (region <= 1) {
+			for (; a < stop; a += 4)
+				*(volatile u32 *)a =
+					uid_fix(a, g_bounce[(a - dst) / 4]);
+		} else {
+			for (; a < stop; a += 4)
+				*(volatile u32 *)a = g_bounce[(a - dst) / 4];
+		}
 	}
 }
 
@@ -273,14 +493,21 @@ static int ss_work(SceSize args, void *argp)
 					rd = -1000 - r;
 					break;
 				}
-				put_chunk(addr, c, r == 0);
+				put_chunk(addr, c, r);
 				addr += c;
 				len -= c;
 			}
 		}
+		for (r = 0; r < SS_CTX_WORDS; r++)
+			g_hdr.h.ctx[r] = uid_fix(0, g_hdr.h.ctx[r]);
 		sceKernelDcacheWritebackInvalidateAll();
 		sceKernelIcacheInvalidateAll();
 		sceIoClose(g_fd);
+		g_vc_off = (int)(g_hdr.h.vcount - sceDisplayGetVcount());
+		g_ss_logging = 1;
+		shex("vc_off", g_vc_off);
+		shex("uid_live_fixed", g_nx1);
+		shex("uid_kept", g_nx2);
 		g_fd = -1;
 		shex("load_read", rd);
 		shex("load_ms", ms_since(t0));
@@ -307,19 +534,51 @@ int ss_load(void)
 	for (r = 0; r < NREG; r++)
 		want += g_reg[r].len;
 	shex("load_size", size);
-	shex("load_thid", h->thid);
 	if (rh != SS_HDR || h->magic != SS_MAGIC || h->version != SS_VERSION ||
-	    h->pops_text != g_pops_text || size != (int)want) {
+	    size != (int)want) {
 		sceIoClose(g_fd);
 		g_fd = -1;
 		return -2;
 	}
-	if (h->thid != (u32)sceKernelGetThreadId()) {	/* other boot */
-		sceIoClose(g_fd);
-		g_fd = -1;
-		return -3;
+	{
+		u32 fp[3];
+		SceKernelSysClock c;
+
+		boot_fp(fp);
+		sceKernelGetSystemTime(&c);
+		shex("save_pops_text", h->pops_text);
+		shex("save_fp0", h->fp[0]);
+		shex("save_fp1", h->fp[1]);
+		shex("save_fp2", h->fp[2]);
+		shex("now_fp0", fp[0]);
+		shex("now_fp1", fp[1]);
+		shex("now_fp2", fp[2]);
+		shex("save_time_hi", h->time_hi);
+		shex("save_time_lo", h->time_lo);
+		shex("now_time_hi", c.hi);
+		shex("now_time_lo", c.low);
+		if (h->pops_text != g_pops_text) {	/* other launcher build */
+			sceIoClose(g_fd);
+			g_fd = -1;
+			return -4;
+		}
+		/* same slots = same boot layout; counters are translated */
+		if ((fp[0] >> 7) != (h->fp[0] >> 7) || (fp[1] >> 7) != (h->fp[1] >> 7) ||
+		    (fp[2] >> 7) != (h->fp[2] >> 7) || !fp[0] || !fp[1] || !fp[2]) {
+			sceIoClose(g_fd);
+			g_fd = -1;
+			return -3;
+		}
 	}
-	excl_build();
+	uid_build();		/* also finds POPS's data+bss end */
+	excl_build_pops();
+	shex("inc0_a", g_inc[0][0]);
+	shex("inc0_b", g_inc[0][1]);
+	shex("inc1_a", g_inc[1][0]);
+	shex("inc1_b", g_inc[1][1]);
+	shex("uids", g_nuid);
+	shex("pops_data_lo", g_pd_lo);
+	shex("pops_data_hi", g_pd_hi);
 	for (r = 0; r < g_nexcl; r++) {
 		shex("excl_a", g_excl[r].a);
 		shex("excl_b", g_excl[r].b);
@@ -394,7 +653,7 @@ int ss_init(const char *dir)
 				   PSP_THREAD_ATTR_USER, NULL);
 	if (th >= 0)
 		sceKernelStartThread(th, 0, NULL);
-	sputs("== ss_init v1\n");
+	sputs("== ss_init v7\n");
 	shex("pops_text", g_pops_text);
 	shex("sema_go", g_sema_go);
 	shex("sema_done", g_sema_done);

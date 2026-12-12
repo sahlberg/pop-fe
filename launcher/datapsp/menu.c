@@ -236,13 +236,18 @@ void ss_x_c(int state)
 	int r;
 
 	if (state == ST_SS && !g_sub) {
+		ss_log("sub_enter\n");
+		ss_logflush();
 		sub_enter();
+		ss_log("sub_enter done\n");
+		ss_logflush();
 		return;
 	}
 	if (!g_sub)
 		return;
 	if (state == ST_SAVE) {
 		ss_log("== menu save\n");
+		ss_logflush();
 		if (ss_setjmp(ss_ctx()) == 0) {
 			r = ss_save();
 			ss_loghex("menu_save", r);
@@ -258,6 +263,7 @@ void ss_x_c(int state)
 		ss_logflush();
 	} else if (state == ST_LOAD) {
 		ss_log("== menu load\n");
+		ss_logflush();
 		r = ss_load();		/* returns only if refused */
 		ss_loghex("load_refused", r);
 		ss_logflush();

@@ -20,7 +20,9 @@
 #define FN_VBLANK	1
 #define FN_SETFB	2
 #define FN_PEEK		3
-#define NFN		4
+#define FN_EXIT		4
+#define FN_VCOUNT	5
+#define NFN		6
 
 static const struct {
 	const char *lib;
@@ -30,6 +32,8 @@ static const struct {
 	{ "sceDisplay", 0x984C27E7 },	/* sceDisplayWaitVblankStart */
 	{ "sceDisplay", 0x289D82FE },	/* sceDisplaySetFrameBuf */
 	{ "sceCtrl",    0x3A622550 },	/* sceCtrlPeekBufferPositive */
+	{ "LoadExecForUser", 0x05572A5F },	/* sceKernelExitGame */
+	{ "sceDisplay", 0x9C6EAAD7 },	/* sceDisplayGetVcount */
 };
 
 static u32 g_text, g_text_size;
@@ -193,7 +197,41 @@ static int w_peek(SceCtrlData *pad, int n)
 	return ret;
 }
 
-static void *const g_wrap[NFN] = { w_vblank_cb, w_vblank, w_setfb, w_peek };
+/*
+ * POPS deciding to quit (back to the XMB): log who called, and the POPS
+ * return addresses on the stack (a poor man's backtrace), then quit.
+ */
+static void w_exit(void)
+{
+	u32 ra = (u32)__builtin_return_address(0), sp, *p;
+	int i, n = 0;
+
+	__asm__ volatile("move %0, $sp" : "=r"(sp));
+	ss_log("== POPS sceKernelExitGame\n");
+	ss_loghex("exit_site", ra - 8 - g_text);
+	ss_loghex("exit_thid", sceKernelGetThreadId());
+	p = (u32 *)sp;
+	for (i = 0; i < 2048 && n < 24; i++) {
+		u32 w = p[i];
+		if (w >= g_text + 8 && w < g_text + g_text_size) {
+			ss_loghex("  bt", w - g_text);
+			n++;
+		}
+	}
+	ss_logflush();
+	sceKernelExitGame();
+}
+
+/* POPS's frame clock, continued across a load (savestate.c g_vc_off) */
+static unsigned int w_vcount(void)
+{
+	count(FN_VCOUNT, (u32)__builtin_return_address(0));
+	return sceDisplayGetVcount() + g_vc_off;
+}
+
+static void *const g_wrap[NFN] = {
+	w_vblank_cb, w_vblank, w_setfb, w_peek, w_exit, w_vcount
+};
 
 static int streq(const char *a, const char *b)
 {
@@ -244,7 +282,11 @@ static int diag_thread(SceSize args, void *argp)
 	 * Stop writing 30 s after the menu dump so the card LED goes quiet:
 	 * the per-second append is what kept it blinking in ssdiag4.
 	 */
-	for (sec = 0; sec < 180 && post < 30; sec++) {
+	/* savestate mode: sleep until a load has restored memory, then 90 s */
+	if (g_ss)
+		while (!g_ss_logging)
+			sceKernelDelayThread(200 * 1000);
+	for (sec = 0; sec < (g_ss ? 90 : 180) && post < 30; sec++) {
 		if (g_menu_dumped == 2)
 			post++;
 		sceKernelDelayThread(1000 * 1000);
@@ -254,6 +296,8 @@ static int diag_thread(SceSize args, void *argp)
 		dhex(g_buttons, 8);
 		dputs(" btn_or ");
 		dhex(g_buttons_or, 8);
+		dputs(" time ");
+		dhex(sceKernelGetSystemTimeLow(), 8);
 		if (g_menu_dumped) {
 			dputs(" dump ");
 			dhex(g_menu_dumped, 1);
@@ -414,12 +458,11 @@ int diag_install(const char *dir)
 	}
 	lhex("diag_hooked", hooked);
 
-	if (g_ss) {
-		/* savestate mode: no per-second logger, SSLOG.TXT instead */
+	if (g_ss)
 		lhex("ss_init", ss_init(dir));
-		return hooked;
-	}
-	th = sceKernelCreateThread("ssdiag", diag_thread, 0x30, 0x2000,
+	/* in savestate mode the logger outranks POPS so a spinning popsmain
+	 * cannot starve it; it sleeps until a load (g_ss_logging) */
+	th = sceKernelCreateThread("ssdiag", diag_thread, g_ss ? 0x0f : 0x30, 0x2000,
 				   PSP_THREAD_ATTR_USER, NULL);
 	lhex("diag_thread", th);
 	if (th >= 0)
