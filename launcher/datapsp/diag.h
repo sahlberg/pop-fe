@@ -25,5 +25,8 @@ int ss_menu_added(void);
 int ss_menu_site(u32 site);
 int raw_install(void);
 int lzrc_install(void);
+u32 ss_cfg(void);
+u32 ss_cfg_size(void);
+void ss_cfg_sanitize(void);
 int raw_calls(void);
 #endif

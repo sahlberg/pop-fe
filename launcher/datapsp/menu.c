@@ -156,6 +156,61 @@ static void pops_close(int state)
 	((void (*)(int))(T + OFF_CLOSE))(state);
 }
 
+/*
+ * POPS's settings block: the 0x400 bytes it keeps in CONFIG.BIN, in the
+ * game's PSP/SAVEDATA folder.  close(state) stores state there as the
+ * item to highlight next time (CFG_LAST), and every POPS, with or without
+ * our launcher, starts its menu in that state.  A state only we know (17,
+ * 60, 61) written there hangs every other build of the game the moment PS
+ * is pressed (PSP-1000 and 3000, 2026-12-13).  So: never pass our states
+ * to close(), and never leave one in the block.
+ *
+ * close() starts "bltz a0; ...; lui v0,hi; sw a0,lo(v0)" in every 6.61
+ * build; the block's address comes from those two words.
+ */
+#define CFG_LAST	12
+#define CFG_SIZE	0x400
+
+u32 ss_cfg(void)
+{
+	u32 lui, sw;
+
+	if (!L || W(OFF_CLOSE + 8) != 0x04800003)
+		return 0;
+	lui = W(OFF_CLOSE + 0x10);
+	sw = W(OFF_CLOSE + 0x14);
+	if ((lui & 0xffff0000) != 0x3c020000 || (sw & 0xffff0000) != 0xac440000)
+		return 0;
+	return ((lui & 0xffff) << 16) + (int)(short)(sw & 0xffff) - CFG_LAST;
+}
+
+u32 ss_cfg_size(void)
+{
+	return CFG_SIZE;
+}
+
+static int ours(int state)
+{
+	return state == ST_SS || state == ST_SAVE || state == ST_LOAD;
+}
+
+/* a stock state for state: the main list's first item if state is ours */
+static int stock_state(int state)
+{
+	if (!ours(state))
+		return state;
+	return g_sub ? (int)g_bak[3][0] : (int)W(OFF_ACT);
+}
+
+/* replace one of our states in the settings block by a stock one */
+void ss_cfg_sanitize(void)
+{
+	u32 c = ss_cfg();
+
+	if (c && ours(*(volatile int *)(c + CFG_LAST)))
+		*(volatile int *)(c + CFG_LAST) = stock_state(ST_SS);
+}
+
 static int render(int label, u32 len, const void *ptr)
 {
 	struct {
@@ -324,7 +379,11 @@ void ss_x_c(int state)
 		sub_exit();
 		ss_log("save/load: labels back\n");
 		ss_logflush();
-		pops_close(ST_SS);	/* back to the game */
+		if (ss_cfg())
+			ss_loghex("cfg_last_before", *(volatile u32 *)(ss_cfg() + CFG_LAST));
+		ss_cfg_sanitize();
+		ss_loghex("close_state", stock_state(ST_SS));
+		pops_close(stock_state(ST_SS));	/* back to the game */
 		ss_log("save/load: menu closing\n");
 		ss_logflush();
 	} else if (state == ST_LOAD) {
@@ -344,7 +403,7 @@ void ss_back_c(int state)
 		sub_exit();
 		return;
 	}
-	pops_close(state);
+	pops_close(stock_state(state));
 }
 
 static int is_jal_to(u32 off, u32 dst_off)

@@ -473,15 +473,29 @@ static void put_chunk(u32 dst, u32 c, int region)
 	}
 }
 
+/*
+ * POPS's settings block (menu.c ss_cfg) is kept as it is now, not as it
+ * was at save time: a load must not roll back the user's settings, and
+ * whatever is in the block can end up in CONFIG.BIN, which every build of
+ * the game reads.
+ */
+static u32 g_cfg_keep[0x400 / 4];
+
 static int ss_work(SceSize args, void *argp)
 {
 	for (;;) {
-		u32 t0;
+		u32 t0, cfg, cfgn, k;
 		int r, rd = 0;
 
 		if (sceKernelWaitSema(g_sema_go, 1, NULL) < 0)
 			break;
 		t0 = sceKernelGetSystemTimeLow();
+		cfg = ss_cfg();
+		cfgn = ss_cfg_size();
+		if (cfgn > sizeof(g_cfg_keep))
+			cfg = 0;
+		for (k = 0; cfg && k < cfgn / 4; k++)
+			g_cfg_keep[k] = ((volatile u32 *)cfg)[k];
 		for (r = 0; r < NREG && rd >= 0; r++) {
 			u32 addr = g_reg[r].addr, len = g_reg[r].len;
 
@@ -498,6 +512,19 @@ static int ss_work(SceSize args, void *argp)
 				len -= c;
 			}
 		}
+		if (cfg) {
+			int diff = 0;
+
+			shex("cfg_live_last", g_cfg_keep[3]);
+			shex("cfg_snap_last", ((volatile u32 *)cfg)[3]);
+			for (k = 0; k < cfgn / 4; k++)
+				diff += ((volatile u32 *)cfg)[k] != g_cfg_keep[k];
+			shex("cfg_snap_diff_words", diff);
+		}
+		for (k = 0; cfg && k < cfgn / 4; k++)
+			((volatile u32 *)cfg)[k] = g_cfg_keep[k];
+		ss_cfg_sanitize();
+		shex("cfg_kept", cfg);
 		for (r = 0; r < SS_CTX_WORDS; r++)
 			g_hdr.h.ctx[r] = uid_fix(0, g_hdr.h.ctx[r]);
 		sceKernelDcacheWritebackInvalidateAll();
