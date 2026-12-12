@@ -11,6 +11,7 @@ host0:/..., which usbhostfs_pc maps to a directory on this PC (hostdir).
 That keeps the PSP side generic: it only moves bytes.
 """
 import os
+import re
 import socket
 import time
 
@@ -44,6 +45,12 @@ class PspLink:
         self.buf = b''
 
     def close(self):
+        if getattr(self, '_bounce_uid', None) is not None:
+            try:
+                self.cmd('mfree', '0x%08x' % self._bounce_uid)
+            except (PspLinkError, OSError):
+                pass
+            self._bounce_uid = self._bounce_addr = None
         self.sock.close()
 
     def _frames(self, deadline):
@@ -94,7 +101,30 @@ class PspLink:
         return r
 
     # ---- memory, as bytes, through host0: files ----
+    BOUNCE = 0x4000
+
+    def _bounce(self):
+        """A kernel-RAM buffer psplink allocated, for memory USB can't read."""
+        if getattr(self, '_bounce_addr', None) is None:
+            r = self.check('malloc', '1', 'popsdbg_bounce', 'l', str(self.BOUNCE))
+            m = re.search(r'UID:0x([0-9A-Fa-f]+), Head:0x([0-9A-Fa-f]+)', r.text)
+            if not m:
+                raise PspLinkError('malloc: ' + r.text.strip())
+            self._bounce_uid = int(m.group(1), 16)
+            self._bounce_addr = int(m.group(2), 16)
+        return self._bounce_addr
+
     def read(self, addr, size, name='.psplink_rd.bin'):
+        # the scratchpad (cached or not): savemem's file write can't take it
+        if (addr & 0xBFFFFFFF) in range(0x00010000, 0x00014000):
+            out = b''
+            while size:
+                c = min(size, self.BOUNCE)
+                self.check('copymem', '0x%08x' % addr, '0x%08x' % self._bounce(), str(c))
+                out += self.read(self._bounce(), c, name)
+                addr += c
+                size -= c
+            return out
         path = os.path.join(self.hostdir, name)
         if os.path.exists(path):
             os.remove(path)

@@ -52,22 +52,25 @@ Don't run it together with pslog: both start usbhostfs. The loader writes
 
 ## Use
 
-`popsdbg.py` (needs Python 3; capstone for disassembly). Addresses are PS1
-addresses; commands it does not know go to psplink as they are:
+`popsdbg.py` (needs Python 3; capstone for disassembly). POPS/PS1-specific
+commands start with `pops` and take PS1 addresses; everything else is
+psplink's, a general PSP debugger (threads, modules, memory, breakpoints)
+that works on anything running, and goes to psplink as it is:
 
     pops-analysis/psplink/pc/popsdbg.py --hostdir DIR          # interactive
-    pops-analysis/psplink/pc/popsdbg.py --hostdir DIR regs     # one command
+    pops-analysis/psplink/pc/popsdbg.py --hostdir DIR popsregs    # one command
 
 | Command | What |
 |---|---|
-| `info` | POPS module, PS1 RAM base, guest exception vector, popsmain state |
-| `peek addr [n]` / `dump addr [len]` | words / hex dump of PS1 RAM |
-| `poke addr val...` | write words: **data only**, POPS's dynarec does not see code writes |
-| `dis addr [n]` | R3000 disassembly with GTE names (capstone) |
-| `find value [mask]` | search PS1 RAM |
-| `regs` | guest registers the BIOS saved at the last guest exception: **stale** |
-| `save addr len file` / `save ram file` | PS1 RAM to a local file |
-| `stop` / `cont` | freeze / continue the emulated PS1 (popsmain) |
+| `popsinfo` | POPS module, PS1 RAM base, guest exception vector, popsmain state |
+| `popspeek addr [n]` / `popsdump addr [len]` | words / hex dump of PS1 RAM |
+| `popspoke addr val...` | write words: **data only**, POPS's dynarec does not see code writes |
+| `popsdis addr [n]` | R3000 disassembly with GTE names (capstone) |
+| `popsfind value [mask]` | search PS1 RAM |
+| `popsregs` | guest registers the BIOS saved at the last guest exception: **stale** |
+| `popssave addr len file` / `popssave ram file` | PS1 RAM to a local file |
+| `popsstop` / `popscont` | freeze / continue the emulated PS1 (popsmain) |
+| `popsdyn` | POPS dynarec state: guest register slots in the scratchpad and the guest PC at the last dynarec exit (partial, see below) |
 
 DIR is the directory usbhostfs_pc serves as host0: (popsdbg writes its
 transfer files there).
@@ -89,11 +92,13 @@ names take `@`.
 Shell, thread/module lists, PS1 RAM reads, screenshots, thread
 suspend/resume, Quit to the XMB, a planted `break` in POPS caught with full
 registers and continued, `bpset`/`step`/`bpdel`/`exresume`, and every
-popsdbg command above except `poke` and `save`.
+popsdbg command above except `popspoke` and `popssave`.
 
 ## Not yet
 
-Live guest registers (POPS's emulated register file is not located), guest
+Complete live guest registers: POPS keeps guest rN at scratchpad
+0x10120+4*N and the guest PC at 0x101a0 (pops_03g), but the dynarec pins
+some guest registers in Allegrex registers (s7 looked like guest sp); guest
 code writes and guest breakpoints (need a dynarec flush), the full 6.61
 thread context. If a feature needs a new PSP-side primitive, keep it generic
 (move bytes, flush, trap) and put the logic in `pc/`.

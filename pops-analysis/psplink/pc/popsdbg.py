@@ -6,11 +6,13 @@ fixes in pops-analysis/psplink) and only moves bytes and runs generic
 commands: savemem/loadmem, thsusp/thresm, thlist, ... (psplink.py).
 
     popsdbg.py --hostdir DIR                 # interactive
-    popsdbg.py --hostdir DIR regs            # one command
-    popsdbg.py --hostdir DIR "dis 0x80010000 8"
+    popsdbg.py --hostdir DIR popsregs            # one command
+    popsdbg.py --hostdir DIR "popsdis 0x80010000 8"
 
 DIR is the directory usbhostfs_pc serves as host0:.  Addresses are PS1
 addresses (0x80xxxxxx, 0x00xxxxxx and 0xA0xxxxxx all work; main RAM only).
+Commands that only make sense for POPS / the PS1 start with "pops"; the
+rest of psplink is a general PSP debugger and works on anything.
 A command popsdbg does not know is passed to psplink as it is, so every
 psplink command (thlist, bpset, exprint, scrshot, ...) works here too.
 """
@@ -115,8 +117,8 @@ class Debugger:
             print('  ' + getattr(self, n).__doc__)
         print('  anything else goes to psplink (thlist, bpset, exprint, scrshot, ...)')
 
-    def c_info(self, a):
-        """info: where POPS and the guest are"""
+    def c_popsinfo(self, a):
+        """popsinfo: where POPS and the guest are"""
         r = self.l.cmd('modinfo', '@pops')
         for ln in r.lines[:3]:
             print(ln)
@@ -127,21 +129,21 @@ class Debugger:
         for ln in self.l.cmd('thinfo', '@popsmain').lines[1:2]:
             print('popsmain ' + ln.strip())
 
-    def c_peek(self, a):
-        """peek addr [count]: words of PS1 RAM"""
+    def c_popspeek(self, a):
+        """popspeek addr [count]: words of PS1 RAM"""
         addr = num(a[0]) & ~3
         n = num(a[1]) if len(a) > 1 else 1
         d = self.g.read(addr, 4 * n)
         for i in range(n):
             print('%08x: %08x' % (k0(addr + 4 * i), struct.unpack_from('<I', d, 4 * i)[0]))
 
-    def c_poke(self, a):
-        """poke addr val [val...]: write words (DATA: the dynarec doesn't see code writes)"""
+    def c_popspoke(self, a):
+        """popspoke addr val [val...]: write words (DATA: the dynarec doesn't see code writes)"""
         addr = num(a[0]) & ~3
         self.g.write(addr, b''.join(struct.pack('<I', num(v) & 0xffffffff) for v in a[1:]))
 
-    def c_dump(self, a):
-        """dump addr [len]: hex dump"""
+    def c_popsdump(self, a):
+        """popsdump addr [len]: hex dump"""
         addr = num(a[0]) & ~15
         n = num(a[1]) if len(a) > 1 else 0x100
         d = self.g.read(addr, n)
@@ -150,8 +152,8 @@ class Debugger:
             print('%08x  %-48s %s' % (k0(addr + i), ' '.join('%02x' % x for x in b),
                                       ''.join(chr(x) if 32 <= x < 127 else '.' for x in b)))
 
-    def c_save(self, a):
-        """save addr len file: PS1 RAM to a local file (save ram FILE: all 2 MB)"""
+    def c_popssave(self, a):
+        """popssave addr len file: PS1 RAM to a local file (popssave ram FILE: all 2 MB)"""
         if a[0] == 'ram':
             d, out = self.g.ram(), a[1]
         else:
@@ -160,16 +162,16 @@ class Debugger:
             f.write(d)
         print('wrote %d bytes to %s' % (len(d), out))
 
-    def c_dis(self, a):
-        """dis addr [count]: disassemble guest code"""
+    def c_popsdis(self, a):
+        """popsdis addr [count]: disassemble guest code"""
         addr = num(a[0]) & ~3
         n = num(a[1]) if len(a) > 1 else 16
         d = self.g.read(addr, 4 * n)
         for ln in disasm(struct.unpack('<%dI' % n, d), k0(addr)):
             print(ln)
 
-    def c_find(self, a):
-        """find value [mask]: words in PS1 RAM equal to value under mask"""
+    def c_popsfind(self, a):
+        """popsfind value [mask]: words in PS1 RAM equal to value under mask"""
         v = num(a[0]) & 0xffffffff
         m = num(a[1]) & 0xffffffff if len(a) > 1 else 0xffffffff
         d = self.g.ram()
@@ -178,8 +180,8 @@ class Debugger:
             print('%08x: %08x' % (k0(i), struct.unpack_from('<I', d, i)[0]))
         print('%d hits%s' % (len(hits), ' (first 64 shown)' if len(hits) > 64 else ''))
 
-    def c_regs(self, a):
-        """regs: guest registers the BIOS saved at the last guest exception (STALE)"""
+    def c_popsregs(self, a):
+        """popsregs: guest registers the BIOS saved at the last guest exception (STALE)"""
         pcb = self.g.w32(0x80000108)
         if g2p(pcb) is None or g2p(self.g.w32(pcb)) is None:
             print('no plausible BIOS TCB (PCB pointer 0x%08x)' % pcb)
@@ -191,12 +193,29 @@ class Debugger:
         for i in range(0, 37, 4):
             print('  '.join('%-5s %08x' % (names[j], r[j]) for j in range(i, min(i + 4, 37))))
 
-    def c_stop(self, a):
-        """stop: freeze the emulated PS1 (suspend popsmain)"""
+    def c_popsdyn(self, a):
+        """popsdyn: POPS dynarec state: guest register slots in the scratchpad (PARTIAL)"""
+        # Measured on pops_03g (memory: pops-guest-register-file): guest rN at
+        # 0x10120+4*N, the guest PC where POPS left recompiled code at 0x101a0.
+        # Some guest registers live in Allegrex registers instead (s7 looked
+        # like guest sp), so their slots are stale or junk.
+        self.l.check('thsusp', '@popsmain')
+        try:
+            d = self.l.read(0x10120, 0x88)
+        finally:
+            self.l.check('thresm', '@popsmain')
+        r = struct.unpack('<34I', d)
+        print('scratchpad guest register slots (PARTIAL: pinned registers are stale here)')
+        for i in range(0, 32, 4):
+            print('  '.join('%-3s %08x' % (REGNAMES[j], r[j]) for j in range(i, i + 4)))
+        print('guest PC at the last dynarec exit (0x101a0): %08x' % r[32])
+
+    def c_popsstop(self, a):
+        """popsstop: freeze the emulated PS1 (suspend popsmain)"""
         print(self.l.cmd('thsusp', '@popsmain').text.strip() or 'stopped')
 
-    def c_cont(self, a):
-        """cont: continue the emulated PS1"""
+    def c_popscont(self, a):
+        """popscont: continue the emulated PS1"""
         print(self.l.cmd('thresm', '@popsmain').text.strip() or 'running')
 
     def run(self, line):
@@ -223,9 +242,16 @@ def main():
     ap.add_argument('--hostdir', required=True, help='directory usbhostfs_pc serves as host0:')
     ap.add_argument('command', nargs='*')
     o = ap.parse_args()
-    d = Debugger(PspLink(o.hostdir))
-    if o.command:
-        d.run(' '.join(o.command))
+    link = PspLink(o.hostdir)
+    try:
+        repl(Debugger(link), o.command)
+    finally:
+        link.close()
+
+
+def repl(d, command):
+    if command:
+        d.run(' '.join(command))
         return
     try:
         import readline  # noqa: F401
