@@ -252,6 +252,19 @@
             </layout>
           </object>
         </child>
+        <child>
+          <object class="ttk.Checkbutton" id="savestates" named="True">
+            <property name="offvalue">off</property>
+            <property name="onvalue">on</property>
+            <property name="text" translatable="yes">Savestates</property>
+            <property name="variable">string:savestates_variable</property>
+            <layout manager="grid">
+              <property name="column">3</property>
+              <property name="row">2</property>
+              <property name="sticky">w</property>
+            </layout>
+          </object>
+        </child>
       </object>
     </child>
     <child>

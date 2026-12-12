@@ -142,6 +142,8 @@ class PopFePs3App:
         tooltip.create(_manual, "The manual for the game.\nThis can be a ZIP/CBR/PDF file with one image per page, a finished\nDOCUMENT.DAT in either PSP or PS3 format, or a directory containing\none image per page. Use the Directory... button to select a directory.")
         self.swap_disc = builder.get_object("swap_disc")
         tooltip.create(self.swap_disc, "Always allow swapping discs even if the game is not asking for it.")
+        self.savestates = builder.get_object("savestates")
+        tooltip.create(self.savestates, "EXPERIMENTAL: add Save State / Load State to the PS-button menu.\nOne slot, stored as SSTATE0.BIN next to the EBOOT.\nOnly works with the POPS of ARK on a PSP-1000 for now;\non other PSPs the game runs as usual.")
         #self. = builder.get_object("")
         #tooltip.create(self. , "")
         
@@ -736,6 +738,7 @@ class PopFePs3App:
         ntsc     = self.builder.get_variable('force_ntsc_variable').get() == 'on'
         cdda     = self.cdda == 'on'
         swap_disc= self.builder.get_variable('swap_disc_variable').get() == 'on'
+        savestates = self.builder.get_variable('savestates_variable').get() == 'on'
 
         popfe.create_psp(ebootdir, disc_ids, self.real_disc_ids, title,
                          self.icon0,
@@ -749,7 +752,7 @@ class PopFePs3App:
                          use_cdda=True if self.cdda=='on' else False,
                          logo=self.pic1 if self.pic1aslogo=='on' else logo,
                          psx_undither=undither, force_ntsc=ntsc, cdda=cdda,
-                         swap_disc=swap_disc)
+                         swap_disc=swap_disc, psp_savestates=savestates)
         self.master.config(cursor='')
 
         d = FinishedDialog(self.master)
