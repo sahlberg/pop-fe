@@ -1,0 +1,203 @@
+/*
+ * pop-fe DATA.PSP launcher.
+ *
+ * Does what Dark_AleX's "complex" launcher does (ask popsman to load POPS for
+ * this EBOOT) and, before that, optionally loads POPFEK.PRX, a kernel module,
+ * from the EBOOT's own folder.  Everything it does is logged to LAUNCH.TXT in
+ * that folder.
+ *
+ * pop-fe patches popfe_cfg[1] in the built DATA.PSP to select features:
+ *   bit0  load and start POPFEK.PRX
+ *   bit1  ask POPFEK to put POPS's own LZRC block decoder back
+ *   bit2  savestate diagnostics (diag.c): count POPS display/ctrl calls
+ *   bit3  with bit2: dump POPS's image at start, and user memory, VRAM and
+ *         scratchpad 3 s into the first PS-button menu
+ */
+#include <pspkernel.h>
+#include <pspiofilemgr.h>
+#include <kubridge.h>
+#include "diag.h"
+
+PSP_MODULE_INFO("complex", 0, 1, 0);
+
+/* No libc: these are all we need */
+static int strlen(const char *s) { int n = 0; while (s[n]) n++; return n; }
+static char *strcpy(char *d, const char *s) { char *r = d; while ((*d++ = *s++)); return r; }
+static char *strcat(char *d, const char *s) { strcpy(d + strlen(d), s); return d; }
+static char *strrchr(const char *s, int c)
+{
+	const char *r = 0;
+	for (; *s; s++)
+		if (*s == c)
+			r = s;
+	return (char *)r;
+}
+static void strncpy0(char *d, const char *s, int n)
+{
+	while (n-- > 0 && (*d = *s)) d++, s++;
+	*d = 0;
+}
+
+int scePopsManLoadModule(const char *path, int flags);
+void scePopsManExitVSHKernel(int error);
+
+/* 'PFLC', flags, reserved, reserved.  Found and patched by pop-fe. */
+volatile unsigned int popfe_cfg[4] = { 0x434C4650, 0x1, 0, 0 };
+
+struct popfek_args {
+	unsigned int flags;
+	char dir[256];
+};
+
+static char logbuf[4096];
+static int loglen;
+
+void lputs(const char *s)
+{
+	while (*s && loglen < (int)sizeof(logbuf) - 1)
+		logbuf[loglen++] = *s++;
+}
+
+void lhex(const char *name, unsigned int v)
+{
+	char b[12];
+	int i;
+
+	lputs(name);
+	lputs("=0x");
+	for (i = 0; i < 8; i++)
+		b[i] = "0123456789abcdef"[(v >> (28 - 4 * i)) & 0xf];
+	b[8] = '\n';
+	b[9] = 0;
+	lputs(b);
+}
+
+static const char *g_dir;
+
+static void lflush(const char *dir)
+{
+	char path[300];
+	SceUID fd;
+
+	strcpy(path, dir);
+	strcat(path, "LAUNCH.TXT");
+	fd = sceIoOpen(path, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC, 0777);
+	if (fd >= 0) {
+		sceIoWrite(fd, logbuf, loglen);
+		sceIoClose(fd);
+	}
+}
+
+void lflush_now(void)
+{
+	if (g_dir)
+		lflush(g_dir);
+}
+
+static int user_main(int argc, char **argv)
+{
+	static struct popfek_args ka;
+	char path[300];
+	char *slash;
+	unsigned int flags = popfe_cfg[1];
+	int popfek_ok = 0;
+	int menu_ret = 0;
+	int ret;
+
+	/* EBOOT folder, with the trailing slash */
+	strncpy0(ka.dir, argc > 0 ? argv[0] : "", sizeof(ka.dir) - 1);
+	slash = strrchr(ka.dir, '/');
+	if (slash)
+		slash[1] = 0;
+
+	lputs("pop-fe launcher v10\n");
+	lputs("argv0=");
+	lputs(argc > 0 ? argv[0] : "(none)");
+	lputs("\n");
+	lhex("argc", argc);
+	lhex("flags", flags);
+	lhex("model", kuKernelGetModel());
+
+	if (flags & 1) {
+		SceUID uid;
+		int status = 0;
+
+		strcpy(path, ka.dir);
+		strcat(path, "POPFEK.PRX");
+		ka.flags = flags;
+		uid = kuKernelLoadModule(path, 0, NULL);
+		lhex("popfek_load", uid);
+		if (uid >= 0) {
+			ret = sceKernelStartModule(uid, sizeof(ka), &ka, &status, NULL);
+			lhex("popfek_start", ret);
+			lhex("popfek_status", status);
+			popfek_ok = ret >= 0;
+		}
+	}
+
+	/*
+	 * An LZRC EBOOT needs POPFEK to put POPS's own decoder back; without
+	 * it popcorn's deflate path hard-locks the PSP.  Exit instead.
+	 */
+	if ((flags & 2) && !popfek_ok) {
+		lputs("LZRC needs POPFEK, which did not start: exiting\n");
+		lflush(ka.dir);
+		scePopsManExitVSHKernel(0x80000004);
+		sceKernelExitDeleteThread(0);
+	}
+
+	/* Written before POPS starts, so a hang later still leaves the log */
+	lflush(ka.dir);
+
+	/*
+	 * Savestates patch POPS's menu init, which popsmain (prio 0x20) runs
+	 * soon after it starts: outrank it so nothing of POPS runs between
+	 * LoadModule returning and the patch, and do no I/O before it.
+	 */
+	if (flags & 16)
+		sceKernelChangeThreadPriority(0, 0x10);
+	ret = scePopsManLoadModule(argc > 0 ? argv[0] : "", 1);
+	if (ret < 0)
+		scePopsManExitVSHKernel(0x80000004);
+	if (flags & 16) {
+		u32 t = ss_find_pops();
+
+		menu_ret = t ? ss_menu_install(t) : -100;
+		sceKernelChangeThreadPriority(0, 0x20);
+	}
+
+	if (flags & 4) {
+		g_dir = ka.dir;
+		g_dump = (flags & 8) != 0;
+		g_ss = (flags & 16) != 0;
+		lhex("popsman_ret", ret);
+		lhex("menu_install", menu_ret);
+		lhex("diag_ret", diag_install(ka.dir));
+		lflush(ka.dir);
+	}
+
+	sceKernelExitDeleteThread(0);
+	return 0;
+}
+
+/*
+ * The loader passes the EBOOT path as the argument block (argv[0]).
+ * Like Dark_AleX's launcher (pspsdk crt0), run in a user_main thread.
+ */
+static int main_thread(SceSize args, void *argp)
+{
+	char *argv[1] = { (char *)argp };
+
+	return user_main(args ? 1 : 0, argv);
+}
+
+int module_start(SceSize args, void *argp)
+{
+	SceUID th;
+
+	th = sceKernelCreateThread("user_main", main_thread, 0x20, 0x4000,
+				   PSP_THREAD_ATTR_USER, NULL);
+	if (th >= 0)
+		sceKernelStartThread(th, args, argp);
+	return 0;
+}
