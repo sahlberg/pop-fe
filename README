@@ -312,6 +312,17 @@ hardware watchpoint that names the guest instruction that wrote or read a
 word. For setup, how to run the client, and the full command list, see
 pops-analysis/psplink/README.pops-debugger
 
+Debugging PS1 games on a real PS3
+=================================
+The PS3 runs PS1 games in its own emulator, ps1_netemu, which has bugs of
+its own. pops-analysis/ps3dbg contains ps3dbg, a debugger for PS1 games
+running on a real PS3. It talks to webMAN MOD's PS3MAPI server over the
+network; nothing else is installed on the PS3. With it you can read and
+write PS1 RAM, disassemble guest code, read the emulator's R3000 registers,
+watch memory, and trace every call to chosen guest functions (every CD
+command, for example) while the game runs at full speed. For setup, the
+commands and a worked example, see pops-analysis/ps3dbg/README.md
+
 Image files for PS3 packages
 ============================
 PS3 packages uses 3 image files: <cue>_cover.png, <cue>_pic0.png and <cue>_pic1.png
