@@ -3483,6 +3483,10 @@ def create_ps3(dest, disc_ids, real_disc_ids, game_title, icon0, pic0, pic1, cue
     # it from (the two overlap at PSISOIMG+0x420).
     p.configs = make_psp_configs(disc_ids, real_disc_ids, real_cue_files, force_ntsc=force_ntsc, swap_disc=enable_swap)
     p.ps3_configs = configs
+    # pop-fe's DATA.PSP launcher, as in every PSP EBOOT (lzrcfix + rawfix),
+    # so the PKG's EBOOT also runs on a CFW PSP.  The PS3 ignores DATA.PSP.
+    import datapsp_savestate
+    p.datapsp = datapsp_savestate.datapsp(2 | 32)
     for i in range(len(img_files)):
         f = img_files[i]
         print('Need to create a TOC') if verbose else None
