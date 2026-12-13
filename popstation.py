@@ -2537,10 +2537,19 @@ class popstation(object):
         self._hotfixes = None
         self._verbose = False
         self._striptracks = False
-        # complevel is >0 for PSP and ==0 for PS3
+        # complevel != 0: a PSP EBOOT (PSP header layout); 0: PS3 / plain PBP.
+        # It no longer selects a compression: blocks are LZRC (psp_lzrc or
+        # ps3_lzrc) or stored uncompressed.  Deflate is only read, for old
+        # EBOOTs.
         self._complevel = 1
         # PS3 only: compress ISO blocks with LZRC instead of storing them raw
         self._ps3_lzrc = False
+        # PSP: compress with LZRC instead of deflate, the same blocks as the
+        # PS3 (raw 0x9300 when LZRC is not shorter).  Needs pop-fe's DATA.PSP
+        # launcher with lzrcfix + rawfix (flags bits 1 and 5), which undo CFW
+        # popcorn's switch to deflate, or the PSP hard-locks.  pop-fe sets
+        # both for every PSP EBOOT.
+        self._psp_lzrc = False
         # DATA.PSP to write instead of Sony's launcher (None: Sony's)
         self._datapsp = None
         self._no_pstitleimg = False
@@ -2727,6 +2736,16 @@ class popstation(object):
                   'writing an uncompressed image instead')
             value = False
         self._ps3_lzrc = value
+
+    @property
+    def psp_lzrc(self):
+        return self._psp_lzrc
+
+    @psp_lzrc.setter
+    def psp_lzrc(self, value):
+        if value and not _load_ps3_lzrc():
+            raise Exception('PSP EBOOTs need the LZRC library (lzrc/)')
+        self._psp_lzrc = value
 
     @property
     def datapsp(self):
@@ -3017,11 +3036,8 @@ class popstation(object):
         fi = open(img_toc[0], 'rb')
         indexes = bytearray(0)
         print('Writing compressed image') if self._verbose else None
-        if self._complevel != 0:
-            print('Disc image compression: deflate level %d (PSP CFW only)'
-                  % self._complevel)
-            print(DEFLATE_WARNING)
-        elif self._ps3_lzrc:
+        lzrc = self._psp_lzrc or self._ps3_lzrc
+        if lzrc:
             print('Disc image compression: LZRC (Sony standard, PSP and PS3)')
         else:
             print('Disc image compression: none (blocks stored uncompressed)')
@@ -3040,20 +3056,21 @@ class popstation(object):
                 for fix in self._hotfixes:
                     buf = buf.replace(fix[0], fix[1])
             c = buf
-            if self._complevel != 0:
-                c = zlib.compress(buf, self._complevel)
-                c = c[2:-4]
-            elif self._ps3_lzrc:
-                # PS3 only (complevel == 0). Never used for PSP EBOOTs.
+            if lzrc:
+                # PSP and PS3 alike: LZRC when it is shorter than 0x9300,
+                # raw otherwise.  POPS on the PSP reads raw blocks only with
+                # the launcher's rawfix (flag bit5).
                 c = ps3_lzrc_compress(buf)
             idx = bytearray(32)
             struct.pack_into('<I', idx, 0, offset)
             h = hashlib.sha1()
             h.update(buf)
-            if self._complevel == 0:
-                idx[6] = 0x01 # we need this for uncompressed image in ps3 pkg?
+            # Marker 1, as Sony's PS3 images and ps1_netemu expect: POPS (PSP)
+            # and ps1_netemu (PS3) then rebuild each sector's sync + MSF
+            # header.  The PSP and PS3 blocks are byte-identical.
+            idx[6] = 0x01
             idx[8:24] = h.digest()[:16]
-            if self._complevel == 0 and self._ps3_lzrc and len(c) < 0x9300:
+            if lzrc and len(c) < 0x9300:
                 # ps1_netemu verifies SHA1 of the block AS STORED (i.e. the
                 # compressed bytes) before decompressing; raw blocks skip it.
                 idx[8:24] = hashlib.sha1(c).digest()[:16]
@@ -3544,7 +3561,9 @@ if __name__ == "__main__":
                         help='create_pbp|dump_pbp')
     parser.add_argument('image', nargs='*', help='Image file(s)')
     parser.add_argument('--compression',
-                        help='Compression level [0-9]. Default is 1.')
+                        help='0: store the disc image uncompressed (for '
+                        'PSClassic/RetroArch). Default: a PSP EBOOT with LZRC '
+                        'and pop-fe\'s DATA.PSP launcher.')
     args = parser.parse_args()
 
     p = popstation()
@@ -3563,9 +3582,13 @@ if __name__ == "__main__":
         if args.title:
             p.game_title = args.title
             print('title', p.game_title)
-        if args.compression:
-            p.complevel = int(args.compression)
-            print('Compression level', p.complevel)
+        if args.compression and int(args.compression) == 0:
+            p.complevel = 0
+            print('Disc image stored uncompressed')
+        else:
+            import datapsp_savestate
+            p.psp_lzrc = True
+            p.datapsp = datapsp_savestate.datapsp(2 | 32)   # lzrcfix + rawfix
         try:
             p.icon0 = open('ICON0.PNG', 'rb').read()
         except:

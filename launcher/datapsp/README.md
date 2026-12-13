@@ -43,7 +43,8 @@ the same in user mode.
 
 See the comment at the top of `main.c`.
 
-`datapsp_savestate.datapsp()` defaults to bits 2 and 4 (savestates) only.
-Bits 1 and 5 are for LZRC EBOOTs and stay off until pop-fe writes those:
-bit1 on a deflate EBOOT would undo popcorn's deflate call, and the game
-would not load under ARK.
+pop-fe writes every PSP EBOOT with LZRC and sets bits 1 and 5 (0x22), plus
+bits 2 and 4 with `--psp-savestates` (0x36). `datapsp_savestate.datapsp()`
+on its own still defaults to bits 2 and 4. Never set bit1 on an old deflate
+EBOOT: it would undo popcorn's deflate call, and the game would not load
+under ARK.

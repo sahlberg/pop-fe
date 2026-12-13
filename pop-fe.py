@@ -3090,7 +3090,7 @@ def get_toc_from_cue(cue_file):
     return toc
 
 
-def generate_pbp(dest_file, disc_ids, game_title, icon0, pic0, pic1, cue_files, img_files, aea_files, snd0=None, whole_disk=True, subchannels=[], configs=None, logo=None, no_pstitleimg=False, subdir = './', psp_savestates=False):
+def generate_pbp(dest_file, disc_ids, game_title, icon0, pic0, pic1, cue_files, img_files, aea_files, snd0=None, whole_disk=True, subchannels=[], configs=None, logo=None, no_pstitleimg=False, subdir = './', psp_lzrc=False, psp_savestates=False):
     print('Create PBP file for', game_title) if verbose else None
 
     SECTLEN = 2352
@@ -3099,10 +3099,22 @@ def generate_pbp(dest_file, disc_ids, game_title, icon0, pic0, pic1, cue_files, 
     p.disc_ids = disc_ids
     p.game_title = game_title
     p.subchannels = subchannels
-    if psp_savestates:
+    if psp_lzrc:
+        # PSP EBOOTs: Sony's LZRC, the same blocks as the PS3, and pop-fe's
+        # DATA.PSP launcher.  Its feature flags are in launcher/datapsp/main.c:
+        # bit1 lzrcfix puts POPS's own LZRC decoder back (CFW swaps in
+        # deflate for unsigned EBOOTs), bit5 rawfix lets POPS read the raw
+        # 0x9300 blocks.  Without both an LZRC EBOOT hard-locks the PSP.
         import datapsp_savestate
-        p.datapsp = datapsp_savestate.datapsp()
-        print('DATA.PSP: pop-fe launcher with savestates (EXPERIMENTAL)')
+        p.psp_lzrc = True
+        flags = 2 | 32
+        if psp_savestates:
+            flags |= datapsp_savestate.FLAG_DIAG | datapsp_savestate.FLAG_SAVESTATES
+            print('DATA.PSP: pop-fe launcher with savestates (EXPERIMENTAL)')
+        p.datapsp = datapsp_savestate.datapsp(flags)
+    else:
+        # PSClassic / RetroArch PBPs: stored uncompressed
+        p.complevel = 0
     if no_pstitleimg:
         p.no_pstitleimg = no_pstitleimg
     if configs:
@@ -3317,7 +3329,7 @@ def create_psp(dest, disc_ids, real_disc_ids, game_title, icon0, pic0, pic1, cue
     if len(disc_ids) > 1:
         no_pstitleimg = False
 
-    generate_pbp(dest_file, disc_ids, game_title, icon0, pic0, pic1, cue_files, img_files, aea_files, snd0=snd0_data, whole_disk=whole_disk, subchannels=subchannels, configs=configs, logo=logo, no_pstitleimg=no_pstitleimg, subdir=subdir, psp_savestates=psp_savestates)
+    generate_pbp(dest_file, disc_ids, game_title, icon0, pic0, pic1, cue_files, img_files, aea_files, snd0=snd0_data, whole_disk=whole_disk, subchannels=subchannels, configs=configs, logo=logo, no_pstitleimg=no_pstitleimg, subdir=subdir, psp_lzrc=True, psp_savestates=psp_savestates)
 
     if manual:
         print('Installing manual as', f + '/DOCUMENT.DAT')
