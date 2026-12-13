@@ -3331,6 +3331,12 @@ static int exctx_cmd(int argc, char **argv, unsigned int *vRet)
 
 static int exprfpu_cmd(int argc, char **argv, unsigned int *vRet)
 {
+	/* pop-fe: "exprfpu x" prints the raw register words, for PC tools */
+	if(argc > 0 && argv[0][0] == 'x')
+	{
+		exceptionFpuPrintHex(NULL);
+		return CMD_OK;
+	}
 	exceptionFpuPrint(NULL);
 
 	return CMD_OK;

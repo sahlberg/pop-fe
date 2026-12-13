@@ -26,6 +26,8 @@ searching, UI) is Python in `pc/`, where it is easy to change.
 - **`plinkldr.prx`**: POPS does not load the USB bus driver, and psplink
   imports it, so psplink can't be an ARK plugin itself. The loader loads
   `flash0:/kd/usb.prx`, then `psplink.prx` from its own folder.
+- **`exprfpu x`** prints the FPU registers as raw words (the float print loses
+  NaN and denormal bits); popsregs needs it.
 - **`thctx`** (`psplink/thctx.c`): on 6.61 the thread context does not have
   the 2.71 layout, so the register dump was garbage. It now prints only the
   syscall frame (epc, sp, ra, k1, status) of a thread stopped in a syscall.
@@ -67,7 +69,8 @@ that works on anything running, and goes to psplink as it is:
 | `popspoke addr val...` | write words: **data only**, POPS's dynarec does not see code writes |
 | `popsdis addr [n]` | R3000 disassembly with GTE names (capstone) |
 | `popsfind value [mask]` | search PS1 RAM |
-| `popsregs` | guest registers the BIOS saved at the last guest exception: **stale** |
+| `popsregs` | **live** guest registers: stops popsmain at POPS's next frame wait and merges the Allegrex registers, FPU registers and scratchpad slots through POPS's dynarec register table |
+| `popsbiosregs` | guest registers the BIOS saved at the last guest exception: **stale** |
 | `popssave addr len file` / `popssave ram file` | PS1 RAM to a local file |
 | `popsstop` / `popscont` | freeze / continue the emulated PS1 (popsmain) |
 | `popsdyn` | POPS dynarec state: guest register slots in the scratchpad and the guest PC at the last dynarec exit (partial, see below) |
@@ -96,9 +99,20 @@ popsdbg command above except `popspoke` and `popssave`.
 
 ## Not yet
 
-Complete live guest registers: POPS keeps guest rN at scratchpad
-0x10120+4*N and the guest PC at 0x101a0 (pops_03g), but the dynarec pins
-some guest registers in Allegrex registers (s7 looked like guest sp); guest
+The exact guest PC (popsregs gives the last block-exit PC), guest hi/lo, guest
 code writes and guest breakpoints (need a dynarec flush), the full 6.61
 thread context. If a feature needs a new PSP-side primitive, keep it generic
 (move bytes, flush, trap) and put the logic in `pc/`.
+
+## How POPS keeps the PS1 CPU (all 6.61 builds; measured on pops_03g)
+
+- **Register table**: 32 bytes in POPS (found by pattern), guest rN -> 0..31
+  an Allegrex GPR, 224..254 FPU f(256-v), 255 the scratchpad slot
+  0x10120 + 4*N. at=k1, v0-a2=s2-s6, a3=fp, t0/t1=s0/s1, t2-t4=f20-f22, t6=k0,
+  s0-s7=f24-f31, sp=s7, ra=f23; t5, t7, t8, t9, k0, k1, gp, fp in slots. All
+  pinned registers are callee-saved, so they hold guest values while POPS's
+  own code runs.
+- **Guest PC** at the last dynarec block exit: scratchpad 0x101a0.
+- **Translations**: 0x09C00000 + (guest PC & 0x1FFFFF) holds the PSP address
+  of the block's code. Each block starts by checking a sum of the guest code
+  words it was built from and retranslates (0x09540000) if they changed.

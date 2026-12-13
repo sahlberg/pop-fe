@@ -291,6 +291,35 @@ void exceptionPrintFPURegs(float *pFpu, unsigned int fsr, unsigned int fir)
 	SHELL_PRINT("fsr: %08X   - fir %08X\n", fsr, fir);
 }
 
+/* pop-fe: the FPU registers as raw words (floats lose NaN and denormal bits) */
+void exceptionFpuPrintHex(struct PsplinkContext *ctx)
+{
+	int i;
+
+	if(ctx == NULL)
+	{
+		ctx = g_currex;
+	}
+	if(ctx == NULL)
+	{
+		SHELL_PRINT("No exception occurred\n");
+		return;
+	}
+	if(!(ctx->regs.status & 0x20000000))
+	{
+		SHELL_PRINT("FPU not enabled in context\n");
+		return;
+	}
+	for(i = 0; i < 32; i += 4)
+	{
+		unsigned int *f = (unsigned int *) &ctx->regs.fpr[i];
+
+		SHELL_PRINT("fpr%02d:0x%08X fpr%02d:0x%08X fpr%02d:0x%08X fpr%02d:0x%08X\n",
+				i, f[0], i+1, f[1], i+2, f[2], i+3, f[3]);
+	}
+	SHELL_PRINT("fsr:0x%08X fir:0x%08X\n", ctx->regs.fsr, ctx->regs.fir);
+}
+
 void exceptionFpuPrint(struct PsplinkContext *ctx)
 {
 	if(ctx == NULL)

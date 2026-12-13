@@ -220,7 +220,7 @@ struct sh_command
 	SHELL_CMD("exlist",  "exl", exlist_cmd, 0, "List the exception contexts", "", "") \
 	SHELL_CMD("exctx",   "ecx", exctx_cmd, 1, "Set the current exception context", "", "ex") \
 	SHELL_CMD("exresume", "c", exresume_cmd, 0, "Resume from the exception", "", "[addr]") \
-	SHELL_CMD("exprfpu", "ef", exprfpu_cmd, 0, "Print the current FPU registers", "", "[ex]") \
+	SHELL_CMD("exprfpu", "ef", exprfpu_cmd, 0, "Print the current FPU registers (x: raw hex)", "", "[x]") \
 	SHELL_CMD("exprvfpu", "ev", exprvfpu_cmd, 0, "Print the current VFPU registers", "", "[s|c|r|m|e] [ex]") \
 	SHELL_CMD("setreg", "str", setreg_cmd, 2, "Set the value of an exception register", "", "$reg value") \
 	SHELL_CMD("bpset", "bp", bpset_cmd, 1, "Set a break point", \

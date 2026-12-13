@@ -17,6 +17,8 @@ A command popsdbg does not know is passed to psplink as it is, so every
 psplink command (thlist, bpset, exprint, scrshot, ...) works here too.
 """
 import argparse
+import re
+import time
 import os
 import shlex
 import struct
@@ -105,10 +107,72 @@ def disasm(words, addr):
     return out
 
 
+# POPS's dynarec register table: guest rN -> where it lives.  The same 32
+# bytes in every 6.61 build (01g..11g), at a different address in each.
+#   0..31   an Allegrex GPR (0 = always zero)
+#   224..254  FPU register f(256 - v)
+#   255     not pinned: the scratchpad slot 0x10120 + 4*N
+REGTABLE_SIG = bytes([0, 27, 18, 19, 20, 21, 22, 30, 16, 17, 236, 235, 234])
+# POPS's per-frame wait on popsmain (subu t5,v0,fp; bgez t5,..): every
+# pinned guest register is in its Allegrex register there (callee-saved)
+FRAMEWAIT_SIG = bytes.fromhex('23685e000700a105')
+SCRATCH_REGS = 0x10120      # guest rN slots
+SCRATCH_PC = 0x101a0        # guest PC at the last dynarec block exit
+
+
 class Debugger:
     def __init__(self, link):
         self.l = link
         self.g = Guest(link)
+        self._pops = None
+
+    def pops(self):
+        """POPS's text address, register table and frame-wait site (cached)."""
+        if self._pops is None:
+            r = self.l.check('modinfo', '@pops')
+            m = re.search(r'TextAddr: 0x([0-9A-F]+)', r.text)
+            n = re.search(r'TextSize: 0x([0-9A-F]+)', r.text)
+            if not m or not n:
+                raise PspLinkError('POPS is not running')
+            text, size = int(m.group(1), 16), int(n.group(1), 16)
+            img = self.l.read(text, size)
+            t = img.find(REGTABLE_SIG)
+            f = img.find(FRAMEWAIT_SIG)
+            if t < 0 or img.find(REGTABLE_SIG, t + 1) >= 0 or f < 0 or img.find(FRAMEWAIT_SIG, f + 1) >= 0:
+                raise PspLinkError('unknown POPS build: register table or frame wait not found once')
+            self._pops = {'text': text, 'regtable': list(img[t:t + 32]), 'framewait': text + f}
+        return self._pops
+
+    def live_regs(self, timeout=3.0):
+        """Stop popsmain at its next frame wait; returns (guest regs, sources, pc)."""
+        P = self.pops()
+        bp = P['framewait']
+        self.l.check('bpset', '0x%08x' % bp)
+        try:
+            t0 = time.time()
+            while 'EPC 0x%08X' % bp not in self.l.cmd('exlist').text:
+                if time.time() - t0 > timeout:
+                    raise PspLinkError('popsmain did not reach its frame wait in %gs (hung?)' % timeout)
+                time.sleep(0.05)
+            gpr = {k: int(v, 16) for k, v in re.findall(r'(\w\w):0x([0-9A-F]{8})', self.l.check('exprint').text)}
+            fpr = {int(k): int(v, 16) for k, v in re.findall(r'fpr(\d\d):0x([0-9A-F]{8})', self.l.check('exprfpu', 'x').text)}
+            slots = struct.unpack('<33I', self.l.read(SCRATCH_REGS, 33 * 4))
+        finally:
+            self.l.cmd('bpdel', '0x%08x' % bp)
+            self.l.cmd('exresume')
+        regs, src = [], []
+        for n, v in enumerate(P['regtable']):
+            if n == 0:
+                regs.append(0); src.append('')
+            elif v == 255:
+                regs.append(slots[n]); src.append('slot')
+            elif v >= 224:
+                if 256 - v not in fpr:
+                    raise PspLinkError('no FPU registers in the capture (exprfpu x needs the pop-fe psplink)')
+                regs.append(fpr[256 - v]); src.append('f%d' % (256 - v))
+            else:
+                regs.append(gpr[REGNAMES[v]]); src.append(REGNAMES[v])
+        return regs, src, slots[32]
 
     # ---- commands: each takes the argument list, prints, returns nothing ----
     def c_help(self, a):
@@ -181,7 +245,16 @@ class Debugger:
         print('%d hits%s' % (len(hits), ' (first 64 shown)' if len(hits) > 64 else ''))
 
     def c_popsregs(self, a):
-        """popsregs: guest registers the BIOS saved at the last guest exception (STALE)"""
+        """popsregs: LIVE guest registers, read at POPS's next frame wait"""
+        regs, src, pc = self.live_regs()
+        print('LIVE guest registers at POPS frame wait (source in brackets)')
+        for i in range(0, 32, 4):
+            print('  '.join('%-2s %08x %-5s' % (REGNAMES[j], regs[j], '(%s)' % src[j] if src[j] else '')
+                            for j in range(i, i + 4)))
+        print('pc %08x (approximate: guest PC stored at the last dynarec block exit)' % pc)
+
+    def c_popsbiosregs(self, a):
+        """popsbiosregs: guest registers the BIOS saved at the last guest exception (STALE)"""
         pcb = self.g.w32(0x80000108)
         if g2p(pcb) is None or g2p(self.g.w32(pcb)) is None:
             print('no plausible BIOS TCB (PCB pointer 0x%08x)' % pcb)
