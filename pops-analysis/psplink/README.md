@@ -70,7 +70,7 @@ that works on anything running, and goes to psplink as it is:
 | `popsdis addr [n]` | R3000 disassembly with GTE names (capstone) |
 | `popsfind value [mask]` | search PS1 RAM |
 | `popsregs` | **live** guest registers and PC: breaks where the dynarec next enters POPS and merges the Allegrex registers, FPU registers and scratchpad slots through POPS's dynarec register table |
-| `popsbp ADDR` | guest breakpoint; ADDR must start a dynarec block (a function entry or a jump target) |
+| `popsbp ADDR` | guest breakpoint at any instruction (one in a branch delay slot reports the branch, as on the R3000) |
 | `popswait [SECS]` | wait for a guest breakpoint hit, then show the registers |
 | `popsgo` | remove the breakpoint that was hit and let the game continue |
 | `popsbplist`, `popsbpdel ADDR\|all` | list or remove guest breakpoints |
@@ -138,9 +138,18 @@ goes on to the BIOS (0xc80) as before. The handler stores the guest EPC at
 `rfe`. Only guest k0 is clobbered. While it spins the game is frozen but POPS
 runs, so `popsregs` shows the guest exactly as the breakpoint left it.
 
-A planted `break` takes effect because every translated block checks the
-first two guest words it was built from and retranslates when they change.
-So a breakpoint must be at the START of a block. One in the middle of a block
-is never seen. Don't break inside the BIOS exception handler. Verified on
-PSP-3000 / pops_03g: 3 hit/read/continue cycles in Family Feud's vsync loop,
-registers identical across reads while frozen.
+Translated blocks only check their first two guest words, so a word changed
+in the middle of a block would never be seen. popsdbg therefore makes POPS
+throw away ALL translated code after every code change: POPS flushes
+everything when its code-cache write pointer (scratchpad 0x101cc) is past
+0x097b0004 at the next translation. With popsmain stopped at the event entry,
+the PC sets the pointer past the limit and clears the cached vector
+translation (0x101d4) and the table entries of the vector and the next guest
+PC, so that translation comes at once. Same code in every 6.61 build. Expect a
+short hiccup while POPS retranslates.
+
+Don't break inside the BIOS exception handler. Verified on PSP-3000 /
+pops_03g in Family Feud's vsync loop, 3 runs each: at a block start; in the
+middle of a block (0x800229c8); in a branch delay slot (0x800229b8 reports
+0x800229b4). All hit with correct registers, frozen reads were identical, and
+the game ran on after popsgo.

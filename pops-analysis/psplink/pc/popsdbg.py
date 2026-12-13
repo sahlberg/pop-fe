@@ -124,20 +124,34 @@ REGTABLE_SIG = bytes([0, 27, 18, 19, 20, 21, 22, 30, 16, 17, 236, 235, 234])
 # (POPS's frame wait is NOT such a place: the functions on the way there
 # reuse s0-s2, k0 and fp.)
 LOOKUP_SIG = struct.pack('<3I', 0xaf9901b0, 0x8f8401a0, 0x3c0609c0)
+# Full dynarec flush on demand: before every translation POPS tests its
+# code-cache write pointer (scratchpad 0x101cc) against 0x097b0004 and, past
+# it, flushes everything (text+0x7e60: table pages zeroed, pointer back to
+# 0x09540000).  Same code in every 6.61 build.  Set the pointer past the
+# limit and make the next translation certain by clearing POPS's cached
+# translation of the guest exception vector (scratchpad 0x101d4; 60
+# interrupts a second go through it) and its table entry.
+SCRATCH_EMIT = 0x101cc
+SCRATCH_VECXLAT = 0x101d4
+EMIT_FULL = 0x097b0008
+XLAT_TABLE = 0x09C00000
 SCRATCH_REGS = 0x10120      # guest rN slots
 SCRATCH_PC = 0x101a0        # guest PC at a dynarec block exit
 
 
-# Guest breakpoints: a guest `break` at the address, caught by our own
+# Guest breakpoints: a guest `break` at ANY address, caught by our own
 # exception handler in guest RAM (POPS runs the guest exception vector).
 #   vector 0x80000080 (8 words; the BIOS's 4 + 4 zero words): break -> our
 #     handler, anything else -> 0xc80, where the BIOS's own vector goes
 #   handler 0x80000010..0x57 (zero in the BIOS): HIT = EPC, spin until the
 #     PC writes RELEASE, clear both, return to EPC (rfe).  Only k0 is used.
 # The game is frozen while it spins (interrupts off); POPS keeps running, so
-# popsregs works.  To continue, the PC restores the word and releases; POPS
-# retranslates because each block checks its first two guest words: so a
-# breakpoint must be at a BLOCK START (a function entry or a jump target).
+# popsregs works.  Every change of a code word is followed by a full dynarec
+# flush (blocks only check their first two guest words, so a word in the
+# middle of a block would otherwise never be seen).  To continue, the PC
+# restores the word, flushes, clears X's table entry and releases: the
+# return jump to X then translates from clean memory.  A break in a branch
+# delay slot reports the branch (EPC = X-4).
 BIOS_VECTOR = [0x3c1a0000, 0x275a0c80, 0x03400008, 0x00000000]
 HOOK_VECTOR = [0x401a6800, 0x00000000, 0x335a007c, 0x275affdc,   # mfc0 k0,Cause; nop; andi k0,0x7c; addiu k0,-0x24
                0x1340ffdf, 0x241a0c80, 0x03400008, 0x00000000]   # beqz k0,0x10; li k0,0xc80; jr k0; nop
@@ -179,8 +193,9 @@ class Debugger:
             self._pops = {'text': text, 'regtable': list(img[t:t + 32]), 'event': text + event}
         return self._pops
 
-    def live_regs(self, timeout=3.0):
-        """Stop popsmain where the dynarec enters POPS; returns (guest regs, sources, pc)."""
+    def at_event(self, fn, timeout=3.0):
+        """Stop popsmain where the dynarec enters POPS (guest registers live,
+        no translation in progress), run fn(), and let it go on."""
         P = self.pops()
         bps = (P['event'], P['event'] - 0x10)
         for bp in bps:
@@ -191,13 +206,39 @@ class Debugger:
                 if time.time() - t0 > timeout:
                     raise PspLinkError('the dynarec did not enter POPS in %gs (hung?)' % timeout)
                 time.sleep(0.05)
-            gpr = {k: int(v, 16) for k, v in re.findall(r'(\w\w):0x([0-9A-F]{8})', self.l.check('exprint').text)}
-            fpr = {int(k): int(v, 16) for k, v in re.findall(r'fpr(\d\d):0x([0-9A-F]{8})', self.l.check('exprfpu', 'x').text)}
-            slots = struct.unpack('<33I', self.l.read(SCRATCH_REGS, 33 * 4))
+            return fn()
         finally:
             for bp in bps:
                 self.l.cmd('bpdel', '0x%08x' % bp)
             self.l.cmd('exresume')
+
+    def flush(self, also=()):
+        """Make POPS throw away all translated code at its next translation."""
+        def f():
+            self.l.write(SCRATCH_EMIT, struct.pack('<I', EMIT_FULL))
+            self.l.write(SCRATCH_VECXLAT, bytes(4))
+            nxt = struct.unpack('<I', self.l.read(SCRATCH_PC, 4))[0]
+            for ga in (VECTOR, nxt) + tuple(also):
+                self.l.write(XLAT_TABLE + (ga & 0x1FFFFC), bytes(4))
+        self.at_event(f)
+
+    def flushed(self, timeout=5.0):
+        t0 = time.time()
+        while struct.unpack('<I', self.l.read(SCRATCH_EMIT, 4))[0] >= EMIT_FULL:
+            if time.time() - t0 > timeout:
+                return False
+            time.sleep(0.05)
+        return True
+
+    def live_regs(self, timeout=3.0):
+        """Stop popsmain where the dynarec enters POPS; returns (guest regs, sources, pc)."""
+        P = self.pops()
+
+        def grab():
+            gpr = {k: int(v, 16) for k, v in re.findall(r'(\w\w):0x([0-9A-F]{8})', self.l.check('exprint').text)}
+            fpr = {int(k): int(v, 16) for k, v in re.findall(r'fpr(\d\d):0x([0-9A-F]{8})', self.l.check('exprfpu', 'x').text)}
+            return gpr, fpr, struct.unpack('<33I', self.l.read(SCRATCH_REGS, 33 * 4))
+        gpr, fpr, slots = self.at_event(grab, timeout)
         regs, src = [], []
         for n, v in enumerate(P['regtable']):
             if n == 0:
@@ -355,9 +396,10 @@ class Debugger:
             self.g.write(VECTOR, struct.pack('<8I', *HOOK_VECTOR))
         finally:
             self.l.check('thresm', '@popsmain')
+        self.flush()
 
     def c_popsbp(self, a):
-        """popsbp addr: guest breakpoint (addr must be a block start: function entry / jump target)"""
+        """popsbp addr: guest breakpoint at any instruction"""
         addr = k0(num(a[0]) & ~3)
         bps = self._bps()
         if addr in bps:
@@ -367,16 +409,22 @@ class Debugger:
         bps[addr] = self.g.w32(addr)
         self._save_bps(bps)
         self.g.write(addr, struct.pack('<I', BREAK))
-        print('breakpoint at %08x (was %08x)' % (addr, bps[addr]))
+        self.flush()
+        print('breakpoint at %08x (was %08x)%s' % (addr, bps[addr], '' if self.flushed() else
+              ' (POPS has not retranslated yet: it will at its next new block)'))
 
     def c_popsbpdel(self, a):
         """popsbpdel addr|all: remove guest breakpoints (restores the words)"""
         bps = self._bps()
+        gone = []
         for addr in (list(bps) if a[0] == 'all' else [k0(num(a[0]) & ~3)]):
             if addr in bps:
                 self.g.write(addr, struct.pack('<I', bps.pop(addr)))
+                gone.append(addr)
                 print('removed %08x' % addr)
         self._save_bps(bps)
+        if gone:
+            self.flush(gone)
 
     def c_popsbplist(self, a):
         """popsbplist: guest breakpoints, and the one hit now"""
@@ -403,9 +451,11 @@ class Debugger:
             print('no breakpoint hit')
             return
         bps = self._bps()
-        if hit in bps:
-            self.g.write(hit, struct.pack('<I', bps.pop(hit)))
+        at = hit if hit in bps else hit + 4 if hit + 4 in bps else None
+        if at is not None:
+            self.g.write(at, struct.pack('<I', bps.pop(at)))
             self._save_bps(bps)
+        self.flush((hit,))
         self.g.write(RELEASE, struct.pack('<I', 1))
         print('continuing from %08x' % hit)
 
@@ -422,6 +472,7 @@ class Debugger:
                 self.g.write(HANDLER_AT, bytes(0x58 - 0x10))
             finally:
                 self.l.check('thresm', '@popsmain')
+            self.flush()
         print('unhooked')
 
     def c_popsstop(self, a):
