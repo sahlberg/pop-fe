@@ -80062,5 +80062,32 @@ ppf_fixes = {
             },
         },
         'tags': ['psp',],
+    },
+    'SLUS00754': {
+        'desc': "Bust-A-Move 4 (USA): CD music plays on the first screen only under the PS3 emulator "
+                "(ps1_netemu). The game plays CD audio in report mode and its CD ready callback "
+                "issues a blocking GetlocP on every report to decide when to loop the track; under "
+                "ps1_netemu that silences CD audio, and the pregap position it reports right after "
+                "Play makes the callback restart the stage music forever. The callback now takes the "
+                "position from the report itself (relative-time reports ignored) and no longer checks"
+                " the start of the track; the end check, and so the looping, is kept. Mechanism "
+                "confirmed on PS3 hardware; this exact patch is not yet hardware tested.",
+        'hashes': {
+            # Bust-A-Move 4 (USA)
+            '703980152c3116b359d19ee04596bc43': {
+                'ppf': 'ppf/SLUS-00754-ps3.ppf',
+            },
+        },
+        'tags': ['ps3',],
+    },
+    'SLES01389': {
+        'desc': "Bust-A-Move 4 (Europe): same fix as SLUS00754, located by pattern. UNTESTED.",
+        'hashes': {
+            # Bust-A-Move 4 (Europe)
+            '1a5aef5ad476fc93f0533faf20b2e2d7': {
+                'ppf': 'ppf/SLES-01389-ps3.ppf',
+            },
+        },
+        'tags': ['ps3',],
     }
 }
