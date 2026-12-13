@@ -54,6 +54,51 @@ def k0(a):
     return 0x80000000 | (a & (PS1RAM_SIZE - 1))
 
 
+def ram_addr(a):
+    """A word address in guest main RAM, as kseg0; ValueError for anything else (BIOS ROM, I/O)."""
+    if (a & 0x1FFFFFFF) >= 0x800000:
+        raise ValueError('%08x is not in guest RAM (BIOS ROM or I/O): no breakpoints there' % a)
+    return k0(a & ~3)
+
+
+def s16(w):
+    return ((w & 0xffff) ^ 0x8000) - 0x8000
+
+
+def next_pc(pc, w, r, over_calls=False):
+    """Where the guest goes after the instruction w at pc, given its registers r
+    (the delay slot of a branch runs with it).  Returns (next, note)."""
+    op, rs, rt = w >> 26, (w >> 21) & 31, (w >> 16) & 31
+    sv = lambda n: r[n] - (1 << 32) if r[n] & 0x80000000 else r[n]
+    taken = pc + 4 + (s16(w) << 2)
+    if op == 0 and (w & 0x3f) in (8, 9):            # jr, jalr
+        if (w & 0x3f) == 9 and over_calls:
+            return pc + 8, 'over the call to %08x' % r[rs]
+        return r[rs], 'jump to %s' % REGNAMES[rs]
+    if op in (2, 3):                                # j, jal
+        t = ((pc + 4) & 0xf0000000) | ((w & 0x3ffffff) << 2)
+        if op == 3 and over_calls:
+            return pc + 8, 'over the call to %08x' % t
+        return t, 'jump'
+    if op == 1 and rt in (0, 1, 16, 17):            # bltz, bgez, bltzal, bgezal
+        if rt >= 16 and over_calls:
+            return pc + 8, 'over the call'
+        c = sv(rs) < 0 if rt & 1 == 0 else sv(rs) >= 0
+    elif op == 4:
+        c = r[rs] == r[rt]
+    elif op == 5:
+        c = r[rs] != r[rt]
+    elif op == 6:
+        c = sv(rs) <= 0
+    elif op == 7:
+        c = sv(rs) > 0
+    elif op in (0x10, 0x11, 0x12, 0x13) and rs == 8:
+        raise ValueError('coprocessor branch at %08x: its condition is not readable; use popsbp' % pc)
+    else:
+        return pc + 4, ''
+    return (taken, 'branch taken') if c else (pc + 8, 'branch not taken')
+
+
 def num(s):
     return int(s, 0)
 
@@ -400,7 +445,7 @@ class Debugger:
 
     def c_popsbp(self, a):
         """popsbp addr: guest breakpoint at any instruction"""
-        addr = k0(num(a[0]) & ~3)
+        addr = ram_addr(num(a[0]))
         bps = self._bps()
         if addr in bps:
             print('already set')
@@ -417,7 +462,7 @@ class Debugger:
         """popsbpdel addr|all: remove guest breakpoints (restores the words)"""
         bps = self._bps()
         gone = []
-        for addr in (list(bps) if a[0] == 'all' else [k0(num(a[0]) & ~3)]):
+        for addr in (list(bps) if a[0] == 'all' else [ram_addr(num(a[0]))]):
             if addr in bps:
                 self.g.write(addr, struct.pack('<I', bps.pop(addr)))
                 gone.append(addr)
@@ -444,20 +489,79 @@ class Debugger:
         print('hit at %08x' % self.g.w32(HIT))
         self.c_popsregs([])
 
+    def _release(self, hit, plant=None):
+        """Restore the breakpoint word at hit (or hit+4, a delay slot), optionally
+        plant a one-shot break at `plant`, flush once, and let the guest go."""
+        bps = self._bps()
+        at = hit if hit in bps else hit + 4 if hit + 4 in bps else None
+        if at is not None:
+            self.g.write(at, struct.pack('<I', bps.pop(at)))
+        if plant is not None and plant not in bps:
+            bps[plant] = self.g.w32(plant)
+            self.g.write(plant, struct.pack('<I', BREAK))
+        self._save_bps(bps)
+        self.flush((hit,) + ((plant,) if plant is not None else ()))
+        self.g.write(HIT, bytes(4))         # so a wait cannot see this hit again
+        self.g.write(RELEASE, struct.pack('<I', 1))
+
+    def _wait_hit(self, limit):
+        t0 = time.time()
+        while not self.g.w32(HIT):
+            if time.time() - t0 > limit:
+                return None
+            time.sleep(0.02)
+        return self.g.w32(HIT)
+
     def c_popsgo(self, a):
         """popsgo: continue from a guest breakpoint (the breakpoint is removed)"""
         hit = self.g.w32(HIT)
         if not hit:
             print('no breakpoint hit')
             return
-        bps = self._bps()
-        at = hit if hit in bps else hit + 4 if hit + 4 in bps else None
-        if at is not None:
-            self.g.write(at, struct.pack('<I', bps.pop(at)))
-            self._save_bps(bps)
-        self.flush((hit,))
-        self.g.write(RELEASE, struct.pack('<I', 1))
+        self._release(hit)
         print('continuing from %08x' % hit)
+
+    def step(self, over_calls=False, limit=5.0):
+        """One guest instruction (a branch with its delay slot) from a breakpoint
+        stop.  Returns (new pc, note); None for pc if it did not stop again."""
+        hit = self.g.w32(HIT)
+        if not hit:
+            raise ValueError('the guest is not stopped at a breakpoint (popsbp, popswait first)')
+        regs, src, pc = self.live_regs()
+        bps = self._bps()
+        w = bps.get(hit, self.g.w32(hit))       # the real instruction, not our break
+        nxt, note = next_pc(hit, w, regs, over_calls)
+        if nxt == hit:
+            raise ValueError('%08x branches to itself: use popsbp on the exit and popsgo' % hit)
+        nxt = ram_addr(nxt) if (nxt & 0x1FFFFFFF) < 0x800000 else None
+        if nxt is None:
+            raise ValueError('the next instruction is in BIOS ROM; use popsnext at the call site, or popsbp + popsgo')
+        self._release(hit, nxt)
+        return self._wait_hit(limit), note
+
+    def _show_stop(self, pc, note):
+        w = self._bps().get(pc, self.g.w32(pc))
+        print('%s%s' % (disasm([w], pc)[0], '   ; ' + note if note else ''))
+
+    def c_popsstep(self, a):
+        """popsstep [n]: execute n guest instructions (a branch and its delay slot count as one), then show the registers"""
+        for i in range(int(a[0]) if a else 1):
+            pc, note = self.step()
+            if pc is None:
+                print('the guest did not stop again (it may be waiting, or the code was left another way)')
+                return
+            self._show_stop(pc, note)
+        self.c_popsregs([])
+
+    def c_popsnext(self, a):
+        """popsnext [n]: like popsstep, but a call (jal, jalr, bltzal, bgezal) runs to its return"""
+        for i in range(int(a[0]) if a else 1):
+            pc, note = self.step(over_calls=True, limit=30.0)
+            if pc is None:
+                print('the guest did not stop again (it may be waiting, or the code was left another way)')
+                return
+            self._show_stop(pc, note)
+        self.c_popsregs([])
 
     def c_popsunhook(self, a):
         """popsunhook: remove all guest breakpoints and the exception hook"""

@@ -70,9 +70,11 @@ that works on anything running, and goes to psplink as it is:
 | `popsdis addr [n]` | R3000 disassembly with GTE names (capstone) |
 | `popsfind value [mask]` | search PS1 RAM |
 | `popsregs` | **live** guest registers and PC: breaks where the dynarec next enters POPS and merges the Allegrex registers, FPU registers and scratchpad slots through POPS's dynarec register table |
-| `popsbp ADDR` | guest breakpoint at any instruction (one in a branch delay slot reports the branch, as on the R3000) |
+| `popsbp ADDR` | guest breakpoint at any instruction in RAM (one in a branch delay slot reports the branch, as on the R3000); BIOS ROM is refused |
 | `popswait [SECS]` | wait for a guest breakpoint hit, then show the registers |
 | `popsgo` | remove the breakpoint that was hit and let the game continue |
+| `popsstep [N]` | from a breakpoint stop, execute N guest instructions (a branch and its delay slot count as one), then show the registers |
+| `popsnext [N]` | like popsstep, but a call (`jal`, `jalr`, `bltzal`, `bgezal`) runs to its return |
 | `popsbplist`, `popsbpdel ADDR\|all` | list or remove guest breakpoints |
 | `popsunhook` | remove every guest breakpoint and our exception hook |
 | `popsbiosregs` | guest registers the BIOS saved at the last guest exception: **stale** |
@@ -153,3 +155,18 @@ pops_03g in Family Feud's vsync loop, 3 runs each: at a block start; in the
 middle of a block (0x800229c8); in a branch delay slot (0x800229b8 reports
 0x800229b4). All hit with correct registers, frozen reads were identical, and
 the game ran on after popsgo.
+
+## Single-stepping
+
+Built on the PC from the breakpoint primitives. At a stop, popsdbg reads the
+live registers and decodes the instruction (the original word, not our
+break). It then computes the exact next PC: fall-through, branch taken or
+not, or the `jr`/`jalr` target. A branch runs together with its delay slot, so
+a step never stops in one. It plants a one-shot break there, restores the
+current word, flushes once and releases the guest. A step takes about 0.2 s.
+Refused: a branch to itself, a next PC in BIOS ROM (step over the call with
+popsnext), and coprocessor branches (bc0f etc.), whose condition is not
+readable. An interrupt taken during a step runs normally, and the step stops
+after it. Verified on PSP-3000 / pops_03g, 3 runs through Family Feud's vsync
+loop: every value matches the code (lw, addiu +2, slt, bnez taken, popsnext
+over VSync), then popsgo.
