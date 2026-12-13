@@ -69,7 +69,12 @@ that works on anything running, and goes to psplink as it is:
 | `popspoke addr val...` | write words: **data only**, POPS's dynarec does not see code writes |
 | `popsdis addr [n]` | R3000 disassembly with GTE names (capstone) |
 | `popsfind value [mask]` | search PS1 RAM |
-| `popsregs` | **live** guest registers: stops popsmain at POPS's next frame wait and merges the Allegrex registers, FPU registers and scratchpad slots through POPS's dynarec register table |
+| `popsregs` | **live** guest registers and PC: breaks where the dynarec next enters POPS and merges the Allegrex registers, FPU registers and scratchpad slots through POPS's dynarec register table |
+| `popsbp ADDR` | guest breakpoint; ADDR must start a dynarec block (a function entry or a jump target) |
+| `popswait [SECS]` | wait for a guest breakpoint hit, then show the registers |
+| `popsgo` | remove the breakpoint that was hit and let the game continue |
+| `popsbplist`, `popsbpdel ADDR\|all` | list or remove guest breakpoints |
+| `popsunhook` | remove every guest breakpoint and our exception hook |
 | `popsbiosregs` | guest registers the BIOS saved at the last guest exception: **stale** |
 | `popssave addr len file` / `popssave ram file` | PS1 RAM to a local file |
 | `popsstop` / `popscont` | freeze / continue the emulated PS1 (popsmain) |
@@ -112,7 +117,30 @@ thread context. If a feature needs a new PSP-side primitive, keep it generic
   s0-s7=f24-f31, sp=s7, ra=f23; t5, t7, t8, t9, k0, k1, gp, fp in slots. All
   pinned registers are callee-saved, so they hold guest values while POPS's
   own code runs.
-- **Guest PC** at the last dynarec block exit: scratchpad 0x101a0.
+- **Guest PC**: scratchpad 0x101a0, written at every dynarec block exit.
+- **Where to read guest registers**: the event entries, text+0x1a80 (block
+  exit with the cycle budget used up) and its twin text+0x1a68 (tight host
+  loops; guest PC in v0). Both call the event dispatcher before any POPS code
+  touches a register. NOT POPS's frame wait: the functions on the way there
+  reuse s0-s2, k0 and fp. Found by pattern from the block lookup
+  (`blez t9,EVENT; sw t9,0x1b0(gp); lw a0,0x1a0(gp); lui a2,0x9c0`).
 - **Translations**: 0x09C00000 + (guest PC & 0x1FFFFF) holds the PSP address
   of the block's code. Each block starts by checking a sum of the guest code
   words it was built from and retranslates (0x09540000) if they changed.
+
+## Guest breakpoints
+
+POPS runs the guest exception vector at 0x80000080, so popsdbg puts its own
+exception handler in guest RAM (0x80000010..0x57, zero in the BIOS) and
+points the vector's spare words at it: a `break` jumps there, anything else
+goes on to the BIOS (0xc80) as before. The handler stores the guest EPC at
+0x80000050 and spins until the PC writes 0x80000054, then returns with
+`rfe`. Only guest k0 is clobbered. While it spins the game is frozen but POPS
+runs, so `popsregs` shows the guest exactly as the breakpoint left it.
+
+A planted `break` takes effect because every translated block checks the
+first two guest words it was built from and retranslates when they change.
+So a breakpoint must be at the START of a block. One in the middle of a block
+is never seen. Don't break inside the BIOS exception handler. Verified on
+PSP-3000 / pops_03g: 3 hit/read/continue cycles in Family Feud's vsync loop,
+registers identical across reads while frozen.
