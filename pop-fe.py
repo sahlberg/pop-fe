@@ -3156,7 +3156,10 @@ def generate_pbp(dest_file, disc_ids, game_title, icon0, pic0, pic1, cue_files, 
         True
 
     
-def create_psp(dest, disc_ids, real_disc_ids, game_title, icon0, pic0, pic1, cue_files, real_cue_files, img_files, mem_cards, aea_files, subdir = './', snd0=None, no_pstitleimg=False, watermark=False, subchannels=[], manual=None, use_cdda=False, logo=None, no_libcrypt=None, psx_undither=None, force_ntsc=False, cdda=False, swap_disc=False, psp_savestates=False):
+def make_psp_configs(disc_ids, real_disc_ids, real_cue_files, force_ntsc=False, cdda=False, swap_disc=False):
+    """The POPS (PSP) config for each disc: the database or a <cue>.pspconfig,
+    plus the NTSC/CDDA/swap-disc bits.  Every EBOOT carries it, the PS3
+    PKG's too: the PS3 reads its own config from ISO.BIN.EDAT instead."""
     EMPTY_CONFIG = bytes([
         0x70,0x00,0x07,0x06,0x00,0x00,0x06,0x06,                 
                                                 0x00,0x00,0x00,0x00,
@@ -3179,17 +3182,6 @@ def create_psp(dest, disc_ids, real_disc_ids, game_title, icon0, pic0, pic1, cue
         0x00,0x00,0x00,0x00,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,
         0xFF,0xFF,0xFF,0xFF,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0xFF,0xFF,0xFF,0xFF
     ])
-    
-    if not no_libcrypt:
-        try:
-            # The libcrypt patcher crashes on some games like 'This Is Football (Europe) (Fr,Nl)'
-            cue_files, img_files = patch_libcrypt(disc_ids, cue_files, img_files, subdir=subdir)
-        except:
-            print('patch_libcrypt crashed :-(')
-            True
-
-    if psx_undither:
-        cue_files, img_files = patch_undither(disc_ids, cue_files, img_files, subdir=subdir)
 
     configs = []
     for i in range(len(disc_ids)):
@@ -3228,6 +3220,23 @@ def create_psp(dest, disc_ids, real_disc_ids, game_title, icon0, pic0, pic1, cue
                 configs[i][0x09] |= 0x80
             if len(configs[i]) > 0x8d:
                 configs[i][0x8d] |= 0x80
+    return configs
+
+
+def create_psp(dest, disc_ids, real_disc_ids, game_title, icon0, pic0, pic1, cue_files, real_cue_files, img_files, mem_cards, aea_files, subdir = './', snd0=None, no_pstitleimg=False, watermark=False, subchannels=[], manual=None, use_cdda=False, logo=None, no_libcrypt=None, psx_undither=None, force_ntsc=False, cdda=False, swap_disc=False, psp_savestates=False):
+    
+    if not no_libcrypt:
+        try:
+            # The libcrypt patcher crashes on some games like 'This Is Football (Europe) (Fr,Nl)'
+            cue_files, img_files = patch_libcrypt(disc_ids, cue_files, img_files, subdir=subdir)
+        except:
+            print('patch_libcrypt crashed :-(')
+            True
+
+    if psx_undither:
+        cue_files, img_files = patch_undither(disc_ids, cue_files, img_files, subdir=subdir)
+
+    configs = make_psp_configs(disc_ids, real_disc_ids, real_cue_files, force_ntsc=force_ntsc, cdda=cdda, swap_disc=swap_disc)
 
 
     # Convert LOGO to a file object
@@ -3469,8 +3478,11 @@ def create_ps3(dest, disc_ids, real_disc_ids, game_title, icon0, pic0, pic1, cue
     p.magic_word = magic_word
     if len(aea_files):
         p.aea = aea_files
-    if configs:
-        p.configs = configs
+    # The EBOOT gets the PSP config, so it is the same as a PSP EBOOT; the
+    # PS3 config goes only into ISO.BIN.DAT, the only place ps1_netemu reads
+    # it from (the two overlap at PSISOIMG+0x420).
+    p.configs = make_psp_configs(disc_ids, real_disc_ids, real_cue_files, force_ntsc=force_ntsc, swap_disc=enable_swap)
+    p.ps3_configs = configs
     for i in range(len(img_files)):
         f = img_files[i]
         print('Need to create a TOC') if verbose else None

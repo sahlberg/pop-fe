@@ -2532,15 +2532,16 @@ class popstation(object):
         self._track0_size = []
         self._aea = []
         self._configs = None
+        # PS3 PKG only: ps1_netemu's config, written into ISO.BIN.DAT
+        self._ps3_configs = None
         self._magic_word = []
         self._subchannels = []
         self._hotfixes = None
         self._verbose = False
         self._striptracks = False
-        # complevel != 0: a PSP EBOOT (PSP header layout); 0: PS3 / plain PBP.
-        # It no longer selects a compression: blocks are LZRC (psp_lzrc or
-        # ps3_lzrc) or stored uncompressed.  Deflate is only read, for old
-        # EBOOTs.
+        # complevel no longer changes the output: blocks are LZRC (psp_lzrc
+        # or ps3_lzrc) or stored uncompressed, and every EBOOT has the PSP
+        # config layout.  Deflate is only read, for old EBOOTs.
         self._complevel = 1
         # PS3 only: compress ISO blocks with LZRC instead of storing them raw
         self._ps3_lzrc = False
@@ -2583,6 +2584,14 @@ class popstation(object):
     @configs.setter
     def configs(self, configs):
         self._configs = configs
+
+    @property
+    def ps3_configs(self):
+        return self._ps3_configs
+
+    @ps3_configs.setter
+    def ps3_configs(self, configs):
+        self._ps3_configs = configs
 
     @property
     def magic_word(self):
@@ -2970,13 +2979,9 @@ class popstation(object):
         if self._configs and self._configs[disc_num]:
             _l = len(self._configs[disc_num])
             if _l:
-                if self._complevel:
-                    # PSP
-                    buf[0x20:0x20 + _l] = self._configs[disc_num]
-                else:
-                    # PS3
-                    buf[0x24:0x24 + 8] = bytes([0x00, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00])
-                    buf[0x2c:0x2c + _l] = self._configs[disc_num]
+                # The POPS (PSP) config.  The PS3's goes into ISO.BIN.DAT
+                # (create_iso_bin_dat): the two overlap here.
+                buf[0x20:0x20 + _l] = self._configs[disc_num]
         fh.write(buf)
 
         # Block #3
@@ -3340,6 +3345,14 @@ class popstation(object):
                 fh.seek(psiso_offsets[i])
                 _b = bytearray(fh.read(0x100000))
                 _b[12:16] = b'\x00\x00\x00\x00'
+                # ps1_netemu reads its config from here, never from the
+                # EBOOT: swap the PSP config (block #2 +0x20) for the PS3 one.
+                _b[0x420:0x800] = bytes(0x3e0)
+                if self._ps3_configs and i < len(self._ps3_configs) and \
+                   self._ps3_configs[i]:
+                    _c = self._ps3_configs[i]
+                    _b[0x424:0x42c] = bytes([0x00, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00])
+                    _b[0x42c:0x42c + len(_c)] = _c
                 _ibd.write(_b)
 
                 _b = bytearray(4)
