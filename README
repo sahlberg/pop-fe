@@ -300,6 +300,18 @@ automatically eject when you create a PSP EBOOT.
 This is done by storing the config file in the same directory as the cue file
 and with the filename <cue-file>.pspconfig
 
+Debugging PS1 games on a real PSP
+=================================
+Some games that work in other emulators hang or misbehave under POPS on the
+PSP. pops-analysis/psplink contains popsdbg, a debugger for PS1 games
+running under POPS on a real PSP. A patched psplink runs on the PSP as an
+ARK plugin, and a Python client on the PC talks to it over USB. With it you
+can read and write PS1 RAM, disassemble guest code, see the guest CPU's live
+registers, set breakpoints on any guest instruction, single-step, and set a
+hardware watchpoint that names the guest instruction that wrote or read a
+word. For setup, how to run the client, and the full command list, see
+pops-analysis/psplink/README.pops-debugger
+
 Image files for PS3 packages
 ============================
 PS3 packages uses 3 image files: <cue>_cover.png, <cue>_pic0.png and <cue>_pic1.png
