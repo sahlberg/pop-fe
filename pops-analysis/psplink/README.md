@@ -1,5 +1,8 @@
 # psplink for POPS: a debugger for PS1 games on a real PSP
 
+**Using the debugger: see `README.pops-debugger`** (setup, client, every
+command). This file is about the fork and how POPS works inside.
+
 A fork of [psplink](https://github.com/pspdev/psplinkusb) (pspdev/psplinkusb at
 609e014, BSD licence, see `LICENSE`) that runs inside a PS1 game under POPS.
 It gives a shell on the PC, over USB, into the running PSP: threads, modules,
@@ -113,10 +116,9 @@ popsdbg command above except `popspoke` and `popssave`.
 
 ## Not yet
 
-The exact guest PC (popsregs gives the last block-exit PC), guest hi/lo, guest
-code writes and guest breakpoints (need a dynarec flush), the full 6.61
-thread context. If a feature needs a new PSP-side primitive, keep it generic
-(move bytes, flush, trap) and put the logic in `pc/`.
+Guest hi/lo, the full 6.61 thread context, more than one watchpoint. If a
+feature needs a new PSP-side primitive, keep it generic (move bytes, flush,
+trap) and put the logic in `pc/`.
 
 ## How POPS keeps the PS1 CPU (all 6.61 builds; measured on pops_03g)
 

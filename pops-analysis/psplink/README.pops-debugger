@@ -1,0 +1,328 @@
+# popsdbg: a debugger for PS1 games running under POPS on a real PSP
+
+popsdbg lets you debug a PS1 game while it runs under POPS on a real PSP. Use
+it when a game misbehaves on the PSP but works in an emulator such as
+DuckStation. Those bugs come from POPS, and only the PSP shows them.
+
+You can:
+
+- read and write PS1 RAM, disassemble guest code, and search memory;
+- read the guest CPU's live registers and PC;
+- set breakpoints on any guest instruction, then single-step or step over
+  calls;
+- set a hardware watchpoint on a guest word. It names the guest load or store
+  that touched it, and the game runs at full speed until it does.
+
+Everything runs on the PSP itself, over a USB cable to a PC.
+
+It has two parts:
+
+- **On the PSP**: psplink, the PSP debug shell from pspdev. It is patched so
+  that it can run inside POPS, and a small loader starts it with every PS1
+  game.
+- **On the PC**: `pc/popsdbg.py`, a Python client.
+
+**Design rule: the PSP side stays generic, and all the logic lives on the
+PC.** The PSP only moves bytes and runs psplink's stock commands. Anything
+that knows about POPS or the PS1 is Python, where it is easy to change. This
+covers address mapping, disassembly, POPS's register layout, breakpoints,
+stepping, and decoding a watchpoint hit. If you want a new feature, add it
+to `pc/popsdbg.py`. Only add a PSP-side primitive when something can't be
+done from the PC, and keep it generic: move bytes, flush, trap.
+
+Internals and how each feature was found and verified: `README.md` in this
+directory.
+
+
+## What you need
+
+- A PSP on firmware 6.61 with ARK (CFW). Plugins are listed in ARK's
+  `PLUGINS.TXT`.
+- POPS 6.61. The client finds everything POPS-specific by pattern, and the
+  patterns are present in all seven decrypted builds: pops_01g, 02g, 03g, 04g,
+  07g, 09g and 11g. Everything was verified on a PSP-3000 (pops_03g). The
+  PSP Go (pops_05g) hasn't been checked.
+- A USB cable between the PSP and the PC.
+- On the PC:
+  - the pspdev toolchain, for `usbhostfs_pc` and `pspsh`, and to build the
+    PSP side;
+  - Python 3;
+  - capstone (`pip install capstone`), for disassembly.
+
+Any PS1 EBOOT works: the game itself is not modified.
+
+
+## Build the PSP side
+
+    export PATH=<pspdev>/bin:$PATH
+    make -C pops-analysis/psplink
+
+The build produces:
+
+    pops-analysis/psplink/psplink/psplink.prx
+    pops-analysis/psplink/usbhostfs/usbhostfs.prx
+    pops-analysis/psplink/plinkldr/plinkldr.prx
+
+
+## Set up the PSP
+
+1. Copy four files to the memory stick (`ef0:` instead of `ms0:` on a PSP Go
+   with internal storage):
+
+       ms0:/seplugins/psplink/plinkldr.prx
+       ms0:/seplugins/psplink/psplink.prx
+       ms0:/seplugins/psplink/usbhostfs.prx
+       ms0:/seplugins/psplink/psplink.ini       (from pops-analysis/psplink)
+
+   `psplink.ini` must contain `pluser=0` and `resetonexit=0`.
+
+2. Add one line to ARK's plugin list, `PSP/SAVEDATA/ARK_01234/PLUGINS.TXT`:
+
+       pops, ms0:/seplugins/psplink/plinkldr.prx, on
+
+3. Switch off pslog in the same file if it is there
+   (`pops, ms0:/seplugins/pslog.prx, off`). Both start usbhostfs, and two
+   don't work together.
+
+From now on psplink starts with every PS1 game. The loader writes a log,
+`ms0:/seplugins/psplink/plinkldr.txt`, which is the first place to look if
+nothing connects. Quit from the PS-button menu still works.
+
+To update psplink later without unplugging, put the new file in the host0:
+directory (see below) and run:
+
+    pspsh -e "cp host0:/psplink.prx ms0:/seplugins/psplink/psplink.prx"
+
+The new version loads at the next game start.
+
+
+## Set up the PC
+
+1. Choose a directory to serve as the PSP's `host0:`. popsdbg uses it to
+   pass memory back and forth, and keeps its breakpoint and watchpoint state
+   there (`.popsdbg_bp.json`, `.popsdbg_watch.json`).
+
+2. Start ONE listener in that directory and leave it running:
+
+       cd <that directory>
+       usbhostfs_pc -n .
+
+   Two listeners fight over the PSP, and every command then times out. Check
+   with `pgrep -a usbhostfs_pc`.
+
+3. Start a PS1 game on the PSP. When it is running, check the connection:
+
+       pspsh -e ver
+
+
+## Run the debugger
+
+    pops-analysis/psplink/pc/popsdbg.py --hostdir DIR                     # interactive
+    pops-analysis/psplink/pc/popsdbg.py --hostdir DIR popsregs            # one command
+    pops-analysis/psplink/pc/popsdbg.py --hostdir DIR "popsdis 0x80010000 8"
+
+DIR is the directory `usbhostfs_pc` serves. The interactive prompt is
+`popsdbg>`. Type `help` for the command list, and `quit`, `exit` or Ctrl-D to
+leave. Leaving does not change the game: breakpoints and watchpoints stay
+armed until you remove them.
+
+Use one client at a time: either popsdbg, or pspsh.
+
+**Addresses** are PS1 addresses: `0x80xxxxxx`, `0x00xxxxxx` and `0xA0xxxxxx`
+all mean the same RAM byte. Numbers are hex with `0x`, otherwise decimal.
+Only main RAM (2 MB) is accessible. Breakpoints and watchpoints in BIOS ROM
+(`0xBFCxxxxx`) are refused.
+
+**Naming:** commands that only make sense for POPS or the PS1 start with
+`pops`. A command popsdbg doesn't know goes to psplink unchanged, so all of
+psplink works here too (see the last section).
+
+
+## Commands
+
+### Memory
+
+| Command | What it does |
+|---|---|
+| `popsinfo` | where POPS is loaded, the PS1 RAM base, the guest exception vector, the BIOS PCB pointer, popsmain's state |
+| `popspeek ADDR [COUNT]` | print COUNT words (default 1) |
+| `popsdump ADDR [LEN]` | hex dump |
+| `popspoke ADDR VAL [VAL...]` | write words. **Data only**: POPS keeps running its old translation of code you overwrite. To change code use `popsbp`, which handles retranslation |
+| `popsfind VALUE [MASK]` | every RAM word equal to VALUE under MASK |
+| `popssave ADDR LEN FILE` | save RAM to a local file |
+| `popssave ram FILE` | save all 2 MB |
+| `popsdis ADDR [COUNT]` | R3000 disassembly, with GTE instruction names |
+
+### Registers
+
+| Command | What it does |
+|---|---|
+| `popsregs` | the guest's **live** registers and PC. Each value is labelled with where POPS keeps it: an Allegrex register, an FPU register or a scratchpad slot. At a breakpoint stop it shows the guest exactly as the breakpoint left it. `hi`/`lo` are not shown yet |
+| `popsbiosregs` | the registers the PS1 BIOS saved at the guest's last exception or interrupt. **Stale**: useful only to see what was interrupted |
+| `popsdyn` | raw POPS dynarec state: the guest register slots in the scratchpad and the guest PC at the last block exit |
+
+`popsregs` pauses POPS for a moment, then lets it run on.
+
+### Breakpoints and stepping
+
+| Command | What it does |
+|---|---|
+| `popsbp ADDR` | breakpoint at any guest instruction in RAM |
+| `popswait [SECS]` | wait (default 30 s) until a breakpoint is hit, then show the registers |
+| `popsstep [N]` | from a breakpoint stop, execute N instructions (default 1) and show the registers. A branch and its delay slot count as one, so a step never stops inside a delay slot |
+| `popsnext [N]` | like `popsstep`, but runs calls (`jal`, `jalr`, `bltzal`, `bgezal`) to their return |
+| `popsgo` | continue the game. The breakpoint that was hit is removed: set it again if you want it again |
+| `popsbplist` | breakpoints that are set, and the one hit now |
+| `popsbpdel ADDR` / `popsbpdel all` | remove breakpoints |
+| `popsunhook` | remove every breakpoint and the exception hook (see below); the game is then exactly as before |
+
+While the game is stopped at a breakpoint, its CPU is frozen but POPS keeps
+running. You can then read memory, use `popsregs` and `popsdis`, and step.
+
+A breakpoint in a branch delay slot reports the branch's address, as the
+real PS1 CPU does. `popsgo` and `popsstep` handle that.
+
+Each step takes about 0.2 s. Setting, stepping and continuing each make POPS
+retranslate all its code, which causes a short hiccup in the game. That's
+harmless, but it does change timing.
+
+`popsstep` refuses three cases, each with a hint:
+
+- an instruction that branches to itself: put a breakpoint after the loop and
+  use `popsgo`;
+- a step into BIOS ROM: use `popsnext` at the call site;
+- coprocessor branches (`bc0f` etc.), whose condition can't be read.
+
+### Watchpoints
+
+| Command | What it does |
+|---|---|
+| `popswatch ADDR [w\|r\|rw]` | hardware watchpoint on one guest word: `w` writes (default), `r` reads, `rw` both |
+| `popswatchwait [SECS]` | wait (default 30 s) for an access, then report it |
+| `popswatchgo` | continue after a hit and re-arm the watchpoint |
+| `popswatchdel` | remove the watchpoint |
+
+The report on a hit shows:
+
+- the PSP address where POPS was stopped;
+- the thread;
+- the guest block;
+- its loads or stores, each with the address it computes. The one that
+  matches the watched word is marked `=>`.
+
+At a hit, POPS itself is stopped, not only the game. Memory commands work.
+To end, run `popswatchdel`, then `exresume`.
+
+There is only one watchpoint at a time, on one 4-byte word, and the game runs
+at full speed until it fires. Every CPU access is caught: translated guest
+code, POPS's helpers, and POPS's own copies into guest RAM. While a
+watchpoint is armed, `popspoke` and `popsbp` refuse to write the watched
+word, because psplink writing it would trap its own thread.
+
+### Control
+
+| Command | What it does |
+|---|---|
+| `popsstop` | freeze the whole emulated PS1 (suspend POPS's emulation thread) |
+| `popscont` | let it run again |
+| `help` | list the commands |
+
+
+## Examples
+
+These are taken from real sessions on a PSP-3000 with Family Feud; the
+addresses belong to that game.
+
+Stop in the game's frame loop, step through it, and continue:
+
+    popsdbg> popsbp 0x800229bc
+    breakpoint at 800229bc (was 8f830048)
+    popsdbg> popswait 5
+    hit at 800229bc
+    LIVE guest registers (source in brackets)
+    zr 00000000        at 00000000 (k1)   v0 00006e74 (s2)   v1 00006e75 (s3)
+    a0 ffffffff (s4)   a1 1f801110 (s5)   a2 00ffffff (s6)   a3 ff000000 (fp)
+    ...
+    gp 800b7a1c (slot)  sp 801ffe38 (s7)   fp 801ffff8 (slot)  ra 800229bc (f23)
+    pc 800229bc: stopped at guest breakpoint 800229bc (k0 is the handler's)
+    popsdbg> popsstep 4
+    800229c0: 00000000  nop
+    800229c4: 24630002  addiu   $v1, $v1, 2
+    800229c8: 0043102a  slt     $v0, $v0, $v1
+    800229cc: 1440fff9  bnez    $v0, 0x800229b4
+    ...
+    popsdbg> popsnext
+    800229bc: 8f830048  lw      $v1, 0x48($gp)   ; over the call to 8006c278
+    ...
+    popsdbg> popsgo
+    continuing from 800229bc
+    popsdbg> popsunhook
+    unhooked
+
+Find who writes a variable:
+
+    popsdbg> popswatch 0x800b7a64
+    watching 800b7a64 (host 098b7a64) for writes
+    popsdbg> popswatchwait
+    watchpoint 800b7a64 hit: host pc 08b86060, thread popsmain
+      in POPS text+2460, called from 0955da2c
+      a POPS helper called from translated code in the guest block at 800229dc
+      => 800229dc: af820048  sw      $v0, 0x48($gp)   ; address 800b7a64
+    popsdbg> popswatchgo
+    continuing; watchpoint re-armed
+    popsdbg> popswatchwait
+    ...
+    popsdbg> popswatchdel
+    watchpoint removed
+    popsdbg> exresume
+
+
+## psplink commands
+
+psplink is a general PSP debugger, so these work on the PSP itself, POPS
+included. Thread and module names take `@`.
+
+| Command | What it does |
+|---|---|
+| `thlist`, `thinfo @popsmain` | threads (`popsmain` is POPS's emulation thread) |
+| `thsusp @popsmain` / `thresm @popsmain` | suspend / resume a thread |
+| `modlist`, `modinfo @pops` | modules, and where POPS is loaded |
+| `peekw ADDR`, `memdump ADDR`, `savemem ADDR LEN host0:/FILE` | PSP memory. PS1 RAM is at `0x09800000` |
+| `bpset ADDR`, `bpdel ADDR`, `bpprint`, `step`, `exresume` | breakpoints in PSP code, such as POPS itself |
+| `exlist`, `exprint`, `exprfpu x` | exceptions and their registers (`exprfpu x`: FPU registers as raw words) |
+| `hwprint` | the CPU's hardware debug registers |
+| `hwset REG=VAL ...` | set them (IBC, DBC, IBA, IBAM, DBA, DBAM, DBD, DBDM). **Never set DBC bit 3** (0x8): it makes every memory access break, and the PSP powers off. popswatch sets these registers for you |
+| `scrshot host0:/FILE.bmp` | screenshot |
+| `ver` | psplink version |
+
+
+## Cautions
+
+- **Don't break inside the PS1 BIOS exception handler.** popsdbg's own
+  breakpoint handler runs from the guest exception vector.
+- **The exception hook:** the first `popsbp` puts a small exception handler
+  in unused guest RAM (`0x80000010`–`0x57`) and in the vector's spare words
+  (`0x80000090`–`0x9f`). `popsunhook` restores both. It refuses to hook if
+  those areas aren't as the BIOS leaves them.
+- **Restarting the game discards the state.** Breakpoints and watchpoints are
+  lost on the PSP, but the state files in DIR still list them. Delete
+  `DIR/.popsdbg_bp.json` and `DIR/.popsdbg_watch.json` after a game restart.
+  Don't use `popsunhook` for that: it would write the saved words back over
+  RAM.
+- **A guest `break` without popsdbg's handler hangs the game for good.** The
+  PS1 BIOS never returns from it. Always use `popsbp`.
+- **psplink's `thctx` can't show registers on 6.61.** Its register layout is
+  from 2.71; this fork prints only the syscall frame.
+- **Not tested yet:**
+  - a watchpoint hit from POPS's own copies into guest RAM (e.g. CD DMA);
+  - a watchpoint hit from a PSP interrupt handler, which psplink may not
+    survive. If the PSP freezes, power it off and on.
+
+
+## Switching it off
+
+Set the plugin line to `off` in `PLUGINS.TXT` when you're not debugging:
+
+    pops, ms0:/seplugins/psplink/plinkldr.prx, off
+
+Otherwise psplink and its USB driver load with every PS1 game.
