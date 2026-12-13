@@ -208,6 +208,27 @@ HANDLER_AT, HIT, RELEASE, VECTOR = 0x80000010, 0x80000050, 0x80000054, 0x8000008
 BREAK = 0x0000000d
 
 
+# Watchpoints: the Allegrex data breakpoint (VR5432 manual, ch. 20, DR5 DBC):
+#   bit 1 BEA break on address match, bit 4 ASIDM ignore the ASID,
+#   bit 20 BERD loads, bit 21 BEWR stores.  NEVER set bit 3 (AINV, inverts
+#   the match: every access breaks and the PSP powers off).  DBAM bits set =
+#   not compared: 0xC0000003 = this word through any segment (0x0/4/8/C...).
+# It watches the HOST address of the guest word, so every writer is caught:
+# translated stores, POPS helpers, POPS's own DMA copies.  A load/store
+# break is taken "sometime after" the access.
+WATCH_DBC = {'w': 0x200012, 'r': 0x100012, 'rw': 0x300012}
+DBC_IDLE = 0x10
+WATCH_DBAM = 0xC0000003
+CODE_CACHE = (0x09540000, 0x097b0000)
+STORES = {0x28: 'sb', 0x29: 'sh', 0x2a: 'swl', 0x2b: 'sw', 0x2e: 'swr'}
+LOADS = {0x20: 'lb', 0x21: 'lh', 0x22: 'lwl', 0x23: 'lw', 0x24: 'lbu', 0x25: 'lhu', 0x26: 'lwr'}
+
+
+def is_branch(w):
+    op = w >> 26
+    return op in (1, 2, 3, 4, 5, 6, 7) or (op == 0 and (w & 0x3f) in (8, 9))
+
+
 class Debugger:
     def __init__(self, link):
         self.l = link
@@ -284,6 +305,12 @@ class Debugger:
             fpr = {int(k): int(v, 16) for k, v in re.findall(r'fpr(\d\d):0x([0-9A-F]{8})', self.l.check('exprfpu', 'x').text)}
             return gpr, fpr, struct.unpack('<33I', self.l.read(SCRATCH_REGS, 33 * 4))
         gpr, fpr, slots = self.at_event(grab, timeout)
+        regs, src = self.merge(gpr, fpr, slots)
+        return regs, src, slots[32]
+
+    def merge(self, gpr, fpr, slots):
+        """Guest registers from Allegrex GPRs, FPU words and the scratchpad slots."""
+        P = self.pops()
         regs, src = [], []
         for n, v in enumerate(P['regtable']):
             if n == 0:
@@ -296,7 +323,7 @@ class Debugger:
                 regs.append(fpr[256 - v]); src.append('f%d' % (256 - v))
             else:
                 regs.append(gpr[REGNAMES[v]]); src.append(REGNAMES[v])
-        return regs, src, slots[32]
+        return regs, src
 
     # ---- commands: each takes the argument list, prints, returns nothing ----
     def c_help(self, a):
@@ -328,6 +355,7 @@ class Debugger:
     def c_popspoke(self, a):
         """popspoke addr val [val...]: write words (DATA: the dynarec doesn't see code writes)"""
         addr = num(a[0]) & ~3
+        self._not_watched(addr, 4 * (len(a) - 1))
         self.g.write(addr, b''.join(struct.pack('<I', num(v) & 0xffffffff) for v in a[1:]))
 
     def c_popsdump(self, a):
@@ -450,6 +478,7 @@ class Debugger:
         if addr in bps:
             print('already set')
             return
+        self._not_watched(addr, 4)
         self._hook()
         bps[addr] = self.g.w32(addr)
         self._save_bps(bps)
@@ -578,6 +607,142 @@ class Debugger:
                 self.l.check('thresm', '@popsmain')
             self.flush()
         print('unhooked')
+
+    # ---- watchpoints ----
+    def _watchfile(self):
+        return os.path.join(self.l.hostdir, '.popsdbg_watch.json')
+
+    def _arm(self, w):
+        self.l.check('hwset', 'DBA=0x%08x' % w['host'], 'DBAM=0x%08x' % WATCH_DBAM, 'DBD=0', 'DBDM=0',
+                     'DBC=0x%x' % WATCH_DBC[w['mode']])
+
+    def _disarm(self):
+        self.l.check('hwset', 'DBC=0x%x' % DBC_IDLE)
+
+    def _watch(self):
+        try:
+            with open(self._watchfile()) as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return None
+
+    def _not_watched(self, addr, n):
+        """psplink writing the watched word itself would trap its own thread: refuse."""
+        w = self._watch()
+        if w and any(((addr + i) & 0x1FFFFC) == (w['addr'] & 0x1FFFFC) for i in range(0, max(n, 1), 4)):
+            raise ValueError('%08x is watched: popswatchdel first' % w['addr'])
+
+    def c_popswatch(self, a):
+        """popswatch addr [w|r|rw]: hardware watchpoint on one guest word (default w: writes)"""
+        addr = ram_addr(num(a[0]))
+        mode = a[1] if len(a) > 1 else 'w'
+        if mode not in WATCH_DBC:
+            raise ValueError('mode is w, r or rw')
+        w = {'addr': addr, 'host': PS1RAM_BASE | (addr & 0x1FFFFC), 'mode': mode}
+        self._arm(w)
+        with open(self._watchfile(), 'w') as f:
+            json.dump(w, f)
+        print('watching %08x (host %08x) for %s' % (addr, w['host'], {'w': 'writes', 'r': 'reads', 'rw': 'reads and writes'}[mode]))
+
+    def c_popswatchdel(self, a):
+        """popswatchdel: remove the watchpoint"""
+        self._disarm()
+        try:
+            os.remove(self._watchfile())
+        except OSError:
+            pass
+        print('watchpoint removed')
+
+    def _debug_hit(self):
+        for m in re.finditer(r'Exception (\d+)\s*: EPC 0x([0-9A-F]{8}), Cause DEBUG \(([^)]*)\)', self.l.cmd('exlist').text):
+            if 'D' in m.group(3):
+                return int(m.group(1)), int(m.group(2), 16)
+        return None
+
+    def c_popswatchwait(self, a):
+        """popswatchwait [secs]: wait for the watchpoint, then show who wrote/read it"""
+        w = self._watch()
+        if not w:
+            print('no watchpoint set')
+            return
+        t0, limit = time.time(), float(a[0]) if a else 30.0
+        while True:
+            h = self._debug_hit()
+            if h:
+                break
+            if time.time() - t0 > limit:
+                print('no access in %gs' % limit)
+                return
+            time.sleep(0.05)
+        self._disarm()          # nothing else may trap while we look
+        ex = self.l.check('exprint').text
+        th = re.search(r'Th Name\s+- (\S+)', ex)
+        gpr = {k: int(v, 16) for k, v in re.findall(r'(\w\w):0x([0-9A-F]{8})', ex)}
+        epc = h[1]
+        print('watchpoint %08x hit: host pc %08x, thread %s' % (w['addr'], epc, th.group(1) if th else '?'))
+        self._explain(w, epc, gpr)
+        print('popsmain is stopped: popspeek/popsdump work; popswatchgo continues and re-arms, popswatchdel + exresume ends')
+
+    def _explain(self, w, epc, gpr):
+        P = self.pops()
+        text = P['text']
+        host, how = None, ''
+        if CODE_CACHE[0] <= epc < CODE_CACHE[1]:
+            host, how = epc, 'translated code'
+        elif text <= epc < text + 0x100000:
+            print('  in POPS text+%x, called from %08x' % (epc - text, gpr.get('ra', 0)))
+            if CODE_CACHE[0] <= gpr.get('ra', 0) < CODE_CACHE[1]:
+                host, how = gpr['ra'], 'a POPS helper called from translated code'
+        if host is None:
+            pc = struct.unpack('<I', self.l.read(SCRATCH_PC, 4))[0]
+            print('  not a guest instruction (POPS itself, e.g. a DMA copy); last guest block exit pc %08x' % pc)
+            return
+        tab = struct.unpack('<655360I', self.l.read(XLAT_TABLE, 0x280000))
+        best, gstart = 0, None
+        for i, hv in enumerate(tab):
+            if best < hv <= host and CODE_CACHE[0] <= hv:
+                best, gstart = hv, i * 4
+        if gstart is None:
+            print('  %s, but no translated block found below %08x' % (how, host))
+            return
+        g = (0xbfc00000 | (gstart & 0x1fffff)) if gstart & 0x200000 else (0x80000000 | gstart)
+        try:
+            fpr = {int(k): int(v, 16) for k, v in re.findall(r'fpr(\d\d):0x([0-9A-F]{8})', self.l.check('exprfpu', 'x').text)}
+            slots = struct.unpack('<33I', self.l.read(SCRATCH_REGS, 33 * 4))
+            regs, _ = self.merge(gpr, fpr, slots)
+        except (PspLinkError, KeyError):
+            regs = None
+        print('  %s in the guest block at %08x' % (how, g))
+        if g >= 0xbfc00000:
+            print('  (BIOS ROM block: no disassembly)')
+            return
+        words = struct.unpack('<64I', self.g.read(g, 256))
+        ops = STORES if w['mode'] == 'w' else dict(STORES, **LOADS) if w['mode'] == 'rw' else LOADS
+        cands, end = [], len(words)
+        for i, x in enumerate(words):
+            if is_branch(x):
+                end = i + 2
+            if i >= end:
+                break
+            if x >> 26 in ops:
+                ea = None if regs is None else (regs[(x >> 21) & 31] + s16(x)) & 0xFFFFFFFF
+                hit = ea is not None and (ea & 0x1FFFFC) == (w['addr'] & 0x1FFFFC)
+                cands.append((g + 4 * i, x, ea, hit))
+        for a, x, ea, hit in cands:
+            print('  %s %s%s' % ('=>' if hit else '  ', disasm([x], a)[0],
+                                 '' if ea is None else '   ; address %08x' % ea))
+        if cands and not any(c[3] for c in cands):
+            print('  (no access in this block computes to the watched word with the registers now:'
+                  ' its base register may have changed since; the candidates are listed)')
+
+    def c_popswatchgo(self, a):
+        """popswatchgo: let POPS continue after a watchpoint hit, and re-arm it"""
+        w = self._watch()
+        self.l.check('exresume')
+        if w:
+            time.sleep(0.05)
+            self._arm(w)
+            print('continuing; watchpoint re-armed')
 
     def c_popsstop(self, a):
         """popsstop: freeze the emulated PS1 (suspend popsmain)"""

@@ -766,18 +766,14 @@ static void debug_set_hwbreak(unsigned int addr)
 	debug_set_env();
 }
 
-/*
+/* hwset: written for psplink but disabled upstream; enabled for popsdbg watchpoints */
 
 void debugSetHWRegs(int argc, char **argv)
 {
 	int i;
-	struct HwDebugEnv *pEnv;
+	struct HwDebugEnv *pEnv = &psplinkHwContext;
 
-	pEnv = debug_get_env();
-	if(pEnv == NULL)
-	{
-		return;
-	}
+	debug_get_env();
 
 	for(i = 0; i < argc; i++)
 	{
@@ -846,7 +842,7 @@ void debugSetHWRegs(int argc, char **argv)
 	}
 }
 
-*/
+
 
 void debugPrintHWRegs(void)
 {

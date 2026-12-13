@@ -234,6 +234,7 @@ struct sh_command
 	SHELL_CMD("bpth", NULL, bpth_cmd, 1, "Break a thread at the first available point", "", "uid|@name") \
 	SHELL_CMD("bpprint", "bt", bpprint_cmd, 0, "Print the current breakpoints", "", "") \
 	SHELL_CMD("hwprint", NULL, hwprint_cmd, 0, "Print the hardware debugger registers", "", "") \
+	SHELL_CMD("hwset", NULL, hwset_cmd, 1, "Set hardware debugger registers", "REG=value...", "Set IBC, DBC, IBA, IBAM, DBA, DBAM, DBD or DBDM") \
 	SHELL_CMD("step", "s", step_cmd, 0, "Step the next instruction", "", "") \
 	SHELL_CMD("skip", "k", skip_cmd, 0, "Skip the next instruction (i.e. jump over jals)", "", "") \
 	SHELL_CMD("call", NULL, call_cmd, 1, "Issue a function call", "", "addr [arg0...arg5]") \

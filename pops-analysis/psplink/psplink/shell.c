@@ -3573,6 +3573,14 @@ static int hwprint_cmd(int argc, char **argv, unsigned int *vRet)
 	return CMD_OK;
 }
 
+static int hwset_cmd(int argc, char **argv, unsigned int *vRet)
+{
+	debugSetHWRegs(argc, argv);
+	debugPrintHWRegs();
+
+	return CMD_OK;
+}
+
 static int step_cmd(int argc, char **argv, unsigned int *vRet)
 {
 	exceptionResume(NULL, PSP_EXCEPTION_STEP);

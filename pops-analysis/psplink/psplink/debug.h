@@ -75,5 +75,6 @@ void debugClearException(struct PsplinkContext *ctx);
 int debugHandleException(struct PsplinkContext *ctx);
 void debugHwInit(void);
 void debugPrintHWRegs(void);
+void debugSetHWRegs(int argc, char **argv);
 
 #endif

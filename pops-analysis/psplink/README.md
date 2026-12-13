@@ -26,6 +26,9 @@ searching, UI) is Python in `pc/`, where it is easy to change.
 - **`plinkldr.prx`**: POPS does not load the USB bus driver, and psplink
   imports it, so psplink can't be an ARK plugin itself. The loader loads
   `flash0:/kd/usb.prx`, then `psplink.prx` from its own folder.
+- **`hwset REG=value ...`** writes the CPU's hardware debug registers (IBC,
+  DBC, IBA, IBAM, DBA, DBAM, DBD, DBDM). psplink had the code, disabled. The
+  watchpoints use it.
 - **`exprfpu x`** prints the FPU registers as raw words (the float print loses
   NaN and denormal bits); popsregs needs it.
 - **`thctx`** (`psplink/thctx.c`): on 6.61 the thread context does not have
@@ -77,6 +80,10 @@ that works on anything running, and goes to psplink as it is:
 | `popsnext [N]` | like popsstep, but a call (`jal`, `jalr`, `bltzal`, `bgezal`) runs to its return |
 | `popsbplist`, `popsbpdel ADDR\|all` | list or remove guest breakpoints |
 | `popsunhook` | remove every guest breakpoint and our exception hook |
+| `popswatch ADDR [w\|r\|rw]` | hardware watchpoint on one guest word (default: writes) |
+| `popswatchwait [SECS]` | wait for the watchpoint; shows the host PC, the thread, and the guest load/store that did it |
+| `popswatchgo` | continue after a watchpoint hit and re-arm it |
+| `popswatchdel` | remove the watchpoint (then `exresume` if POPS is stopped at a hit) |
 | `popsbiosregs` | guest registers the BIOS saved at the last guest exception: **stale** |
 | `popssave addr len file` / `popssave ram file` | PS1 RAM to a local file |
 | `popsstop` / `popscont` | freeze / continue the emulated PS1 (popsmain) |
@@ -170,3 +177,38 @@ readable. An interrupt taken during a step runs normally, and the step stops
 after it. Verified on PSP-3000 / pops_03g, 3 runs through Family Feud's vsync
 loop: every value matches the code (lw, addiu +2, slt, bnez taken, popsnext
 over VSync), then popsgo.
+
+## Watchpoints
+
+The Allegrex has the NEC VR5432's debug unit (same DR0-DR15, `mtdr`, `dret`;
+DRCNTL decodes identically). Its data breakpoint is documented in the
+VR5432 User's Manual vol. 2, chapter 20 (bitsavers
+`components/nec/mips/Vr5432-um2_200105.pdf`):
+
+| DBC bit | name | |
+|---|---|---|
+| 0 | BS | match occurred (status) |
+| 1 | BEA | break on address match |
+| 3 | AINV | **invert the address match. Never set it: every access breaks and the PSP powers off** (learned the hard way, DBC=0xffffffff) |
+| 4 | ASIDM | ignore the address-space ID |
+| 17 | BED | also require a data match (DBD/DBDM) |
+| 20 | BERD | break on loads |
+| 21 | BEWR | break on stores |
+
+DBAM/IBAM bits set = not compared. popswatch uses DBC 0x200012 (writes),
+0x100012 (reads) or 0x300012, and DBAM 0xC0000003 on the host address of the
+guest word, so any segment alias matches. Unlike the VR5432, word-sized store
+matches work. The break is taken a few instructions after the access.
+
+It watches the host address, so every CPU writer is caught: translated stores
+that POPS emits inline, its load/store helpers, and POPS's own code. On a hit
+popsdbg disarms the watchpoint first. For a hit in a helper it follows `ra`
+back into translated code. It finds the guest block through the translation
+table, decodes the block's loads/stores with the registers at the hit, and
+marks the one whose address is the watched word. One watchpoint at a time (one
+DBA). psplink must not write the watched word while it is armed, or its own
+thread traps; popspoke and popsbp refuse it. Verified on PSP-3000 / pops_03g,
+Family Feud, 3x each: a write through POPS's store helper (sw at 0x800229dc),
+a read through its load helper (lw at 0x800229bc), and an inline translated
+stack store (sw s0 at 0x80067b54). Not yet seen: a write by POPS without a
+guest store behind it (DMA), which is reported as "not a guest instruction".
