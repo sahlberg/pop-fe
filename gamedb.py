@@ -31737,6 +31737,7 @@ games = {
 	'title': "DISNEY'S GOOFY'S FUN HOUSE",
         'pic0': 'https://images.launchbox-app.com/e5f7b727-27a4-446c-9ddc-17b6403377f8.png',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/Disney%27s%20Goofy%27s%20Fun%20House%20%28USA%29_jp2.zip',
+        'ps3config': 'ps3configs/Disney\'s Goofy Fun House/SLES-03178.BIN',
     },
     'SLES03639': {
         'url': "games/P/D/SLES-03639.html",
@@ -80086,6 +80087,72 @@ ppf_fixes = {
             # Bust-A-Move 4 (Europe)
             '1a5aef5ad476fc93f0533faf20b2e2d7': {
                 'ppf': 'ppf/SLES-01389-ps3.ppf',
+            },
+        },
+        'tags': ['ps3',],
+    },
+    'SLUS01209': {
+        'desc': "Goofy's Fun House (USA): entering a mini game hangs on 'Please wait' under the PS3 "
+                "emulator (ps1_netemu), issue #317. A libds DsRead gets no data, libds gives up "
+                "after 20 s and DsReadSync returns -1 from then on, but the game waits with "
+                "while (DsReadSync() != 0), so it spins forever. Its own check after the wait "
+                "re-issues a read that delivered nothing; the wait now ends on -1 too (bnez -> bgtz) "
+                "so that check runs. 29 loops in the boot EXE, STUB.EXE, HOUSE.EXE and all eight "
+                "mini game EXEs. Recovered a hung KEY.EXE live on PS3 hardware. This is the backstop:"
+                " the ps3config's command 0x06=1 stops the read going missing in the first place "
+                "(hardware: >90% of mini game entries stalled before, none after).",
+        'hashes': {
+            # Disney's Goofy's Fun House (USA)
+            '51d51001b6ae0953c0c3282fc4179ff2': {
+                'ppf': 'ppf/SLUS-01209-ps3.ppf',
+            },
+        },
+        'tags': ['ps3',],
+    },
+    'SLES03178': {
+        'desc': "Disney's Goofy's Fun House (Europe): same fix as SLUS01209, located by pattern (20 loops; one mini game "
+                "loop per EXE has no retry check in this release and is left alone). The "
+                "ps3config sets 0x06=1. UNTESTED.",
+        'hashes': {
+            # Disney's Goofy's Fun House (Europe)
+            'eaf17121b6ffb1fabdd5001b1939af32': {
+                'ppf': 'ppf/SLES-03178-ps3.ppf',
+            },
+        },
+        'tags': ['ps3',],
+    },
+    'SLES03638': {
+        'desc': "Disney Dingo Une Journee de Dingue! (France): same fix as SLUS01209, located by pattern (20 loops; one mini game "
+                "loop per EXE has no retry check in this release and is left alone). The "
+                "ps3config sets 0x06=1. UNTESTED.",
+        'hashes': {
+            # Disney Dingo Une Journee de Dingue! (France)
+            'c32eac75e1bcb3b60dc8973a5c77a96e': {
+                'ppf': 'ppf/SLES-03638-ps3.ppf',
+            },
+        },
+        'tags': ['ps3',],
+    },
+    'SLES03639': {
+        'desc': "Disney's Goofy's Fun House (Germany): same fix as SLUS01209, located by pattern (20 loops; one mini game "
+                "loop per EXE has no retry check in this release and is left alone). The "
+                "ps3config sets 0x06=1. UNTESTED.",
+        'hashes': {
+            # Disney's Goofy's Fun House (Germany)
+            '198813a523d5faacac8065518f964b4b': {
+                'ppf': 'ppf/SLES-03639-ps3.ppf',
+            },
+        },
+        'tags': ['ps3',],
+    },
+    'SLES03641': {
+        'desc': "Disney La Super-Diver Casa de Goofy (Spain): same fix as SLUS01209, located by pattern (20 loops; one mini game "
+                "loop per EXE has no retry check in this release and is left alone). The "
+                "ps3config sets 0x06=1. UNTESTED.",
+        'hashes': {
+            # Disney La Super-Diver Casa de Goofy (Spain)
+            '60f86495cdf98e323720cd2ca18624c5': {
+                'ppf': 'ppf/SLES-03641-ps3.ppf',
             },
         },
         'tags': ['ps3',],
