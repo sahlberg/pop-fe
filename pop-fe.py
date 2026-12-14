@@ -5161,7 +5161,7 @@ if __name__ == "__main__":
     #
     # Apply all PPF fixes we might need
     #
-    cue_files, img_files = apply_ppf_fixes(real_disc_ids, cue_files, img_files, md5_sums, subdir, tag='psp' if args.psp_dir else None)
+    cue_files, img_files = apply_ppf_fixes(real_disc_ids, cue_files, img_files, md5_sums, subdir, tag='psp' if args.psp_dir else 'ps3' if args.ps3_pkg else None)
 
     #
     # Apply all romhacks
