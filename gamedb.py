@@ -80133,6 +80133,18 @@ ppf_fixes = {
         },
         'tags': ['ps3',],
     },
+    'SLES03640': {
+        'desc': "Disney Pippo Giochi Pazzi (Italy): same fix as SLUS01209, located by pattern (20 loops; one mini game "
+                "loop per EXE has no retry check in this release and is left alone). The "
+                "ps3config sets 0x06=1. UNTESTED.",
+        'hashes': {
+            # Disney Pippo Giochi Pazzi (Italy)
+            'cbc0db328ac7deacd31c0e3b23ac4321': {
+                'ppf': 'ppf/SLES-03640-ps3.ppf',
+            },
+        },
+        'tags': ['ps3',],
+    },
     'SLES03639': {
         'desc': "Disney's Goofy's Fun House (Germany): same fix as SLUS01209, located by pattern (20 loops; one mini game "
                 "loop per EXE has no retry check in this release and is left alone). The "
