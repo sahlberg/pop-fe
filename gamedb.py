@@ -29253,6 +29253,9 @@ games = {
         'pic1': 'https://images.launchbox-app.com/78d9cb99-e38c-4cf1-874b-bd3cdeba2fe7.jpg',
         'snd0': 'https://www.youtube.com/watch?v=A_6NN0Y_xuU&list=PLD48C6CD40AA6CEF0&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/Need%20for%20Speed%20III%20-%20Hot%20Pursuit%20%28USA%29_jp2.zip',
+        # 0x20=0x40: present this 50Hz title correctly on the PS3's 60Hz output. Removes the stutter;
+        # the game's own frame rate is unchanged.
+        'ps3config': 'ps3configs/Need for Speed III - Hot Pursuit/SLES-01154.BIN',
     },
     'SLES03659': {
         'url': "games/P/N/SLES-03659.html",
