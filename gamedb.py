@@ -79337,6 +79337,26 @@ ppf_fixes = {
         },
         'tags': ['psp',],
     },
+    'SLES01536': {
+        'desc': "Poy Poy 2 (Europe): hangs at boot on the PS3 (ps1_netemu), and is on the list of "
+                "PS1 games that fail on the slim PS2 (SCPH-75001). The game creates its threads "
+                "with OpenThread(pc, sp, gp=0), so gp-relative variables in thread code land in "
+                "low kernel RAM. The CD loader thread (0x80016914) checks 'shell open' (bit 4) by "
+                "reading 0x12d0($gp), which is BIOS code at 0x000012d0. Every PS1 BIOS has bit 4 "
+                "clear there (0x80, 0xe8 or 0x02); the PS3's BIOS (5.0 06/23/03) has its kernel "
+                "laid out 0x10 bytes differently and has 0x10, so the thread retries "
+                "Getstat/Setmode forever. The fix makes the check read 0, as every PS1 BIOS "
+                "effectively did (lbu v0,0x12d0(gp) -> move v0,zero). Threads keep gp=0 on "
+                "purpose: the game's thread-exit loop relies on it, and passing the real gp to "
+                "OpenThread crashed on the PS3.",
+        'hashes': {
+            # Poy Poy 2 (Europe)
+            '708c673ca699ee55c85fd02756b194d9': {
+                'ppf': 'ppf/SLES-01536.ppf',
+            },
+        },
+        'tags': ['ps3', 'ps2',],
+    },
     'SLES00053': {
         'desc': 'PPF for PS1 BIOS issue on PS3',
         'ppf': 'ppf/SLES-00053.ppf'
