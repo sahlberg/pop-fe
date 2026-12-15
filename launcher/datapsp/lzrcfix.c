@@ -18,7 +18,8 @@
  *       EBOOT, instead of letting the PSP lock up;
  *    3. no other patch touching the site.
  *  Check: LAUNCH.TXT says lzrc_install= 0 (already POPS's decoder, no
- *  popcorn) or 1 (put back).  README.md in this folder lists every base
+ *  popcorn) or 1 (put back); -1 is followed by the module list
+ *  (popsfind.c).  README.md in this folder lists every base
  *  feature.  mkblob.py refuses a DATA.PSP without the LZRCFIX tag.
  *  This replaces POPFEK.PRX, the ARK-only kernel helper (flag bit0).
  * ======================================================================
@@ -49,13 +50,6 @@
 /* mkblob.py checks for this tag: keep it */
 const char lzrcfix_tag[] __attribute__((used)) = "pop-fe LZRCFIX v1";
 
-static int streq(const char *a, const char *b)
-{
-	while (*a && *a == *b)
-		a++, b++;
-	return *a == *b;
-}
-
 static u32 jal_to(u32 dst)
 {
 	return 0x0c000000 | ((dst >> 2) & 0x03ffffff);
@@ -68,24 +62,14 @@ static u32 jal_to(u32 dst)
  */
 int lzrc_install(void)
 {
-	SceUID mods[64];
 	SceKernelModuleInfo mi;
-	u32 text = 0, size = 0, a, site = 0, dec = 0, w;
-	int n, i, nsite = 0, ndec = 0;
+	u32 text, size, a, site = 0, dec = 0, w;
+	int nsite = 0, ndec = 0;
 
-	if (sceKernelGetModuleIdList(mods, sizeof(mods), &n) < 0)
-		return -1;
-	for (i = 0; i < n && i < 64; i++) {
-		mi.size = sizeof(mi);
-		if (sceKernelQueryModuleInfo(mods[i], &mi) >= 0 &&
-		    streq(mi.name, "pops")) {
-			text = mi.text_addr;
-			size = mi.text_size;
-			break;
-		}
-	}
-	if (!text)
-		return -1;
+	if (pops_find(&mi) < 0)
+		return -1;	/* main.c logs pops_find_log() */
+	text = mi.text_addr;
+	size = mi.text_size;
 
 	for (a = text; a + 16 <= text + size; a += 4) {
 		w = _lw(a);

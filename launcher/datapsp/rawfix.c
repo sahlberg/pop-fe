@@ -67,13 +67,6 @@ int raw_calls(void)
 	return g_raw_calls;
 }
 
-static int streq(const char *a, const char *b)
-{
-	while (*a && *a == *b)
-		a++, b++;
-	return *a == *b;
-}
-
 /*
  * >= 0: offset of the patched site in POPS text
  * -1 POPS not found, -2 no site (or already bound), -3 more than one site,
@@ -81,24 +74,14 @@ static int streq(const char *a, const char *b)
  */
 int raw_install(void)
 {
-	SceUID mods[64];
 	SceKernelModuleInfo mi;
-	u32 text = 0, size = 0, a, site = 0, t, rd;
-	int n, i, hits = 0, rdjal = 0;
+	u32 text, size, a, site = 0, t, rd;
+	int hits = 0, rdjal = 0;
 
-	if (sceKernelGetModuleIdList(mods, sizeof(mods), &n) < 0)
+	if (pops_find(&mi) < 0)
 		return -1;
-	for (i = 0; i < n && i < 64; i++) {
-		mi.size = sizeof(mi);
-		if (sceKernelQueryModuleInfo(mods[i], &mi) >= 0 &&
-		    streq(mi.name, "pops")) {
-			text = mi.text_addr;
-			size = mi.text_size;
-			break;
-		}
-	}
-	if (!text)
-		return -1;
+	text = mi.text_addr;
+	size = mi.text_size;
 
 	for (a = text + 4; a + 12 <= text + size; a += 4) {
 		if ((_lw(a) >> 26) == 3 && _lw(a - 4) == W_LW_A0 &&

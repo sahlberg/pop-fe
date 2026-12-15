@@ -517,29 +517,12 @@ int ss_menu_install(u32 text)
 	return 1;
 }
 
-static int streq(const char *a, const char *b)
-{
-	while (*a && *a == *b)
-		a++, b++;
-	return *a == *b;
-}
-
 /* POPS's text address, 0 if not loaded */
 u32 ss_find_pops(void)
 {
-	SceUID mods[64];
 	SceKernelModuleInfo mi;
-	int n, i;
 
-	if (sceKernelGetModuleIdList(mods, sizeof(mods), &n) < 0)
-		return 0;
-	for (i = 0; i < n && i < 64; i++) {
-		mi.size = sizeof(mi);
-		if (sceKernelQueryModuleInfo(mods[i], &mi) >= 0 &&
-		    streq(mi.name, "pops"))
-			return mi.text_addr;
-	}
-	return 0;
+	return pops_find(&mi) < 0 ? 0 : mi.text_addr;
 }
 
 int ss_menu_added(void)

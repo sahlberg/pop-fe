@@ -32,7 +32,7 @@ re-run its hardware check.
 | Feature | Code | Why | Check |
 |---|---|---|---|
 | Raw-block read (rawfix) | `rawfix.c`, called in `main.c` right after `scePopsManLoadModule` | popsman's raw-block read returns 0 for apps built with SDK > 3.02, so any EBOOT with a raw 0x9300 block hangs at that block. LZRC EBOOTs always have raw blocks (Sony/PS3 format). | `LAUNCH.TXT`: `raw_install=` is >= 0; `raw_calls` goes up during FMV |
-| LZRC decoder (lzrcfix) | `lzrcfix.c`, called in `main.c` right after `scePopsManLoadModule`, before rawfix | A CFW's popcorn rewrites POPS's call to its own LZRC decoder into deflate for unsigned EBOOTs; on an LZRC EBOOT that hard-locks the PSP. If the fix fails on an LZRC EBOOT, the launcher goes back to the XMB. | `LAUNCH.TXT`: `lzrc_install=` 0 (no popcorn) or 1 (put back) |
+| LZRC decoder (lzrcfix) | `lzrcfix.c`, called in `main.c` right after `scePopsManLoadModule`, before rawfix | A CFW's popcorn rewrites POPS's call to its own LZRC decoder into deflate for unsigned EBOOTs; on an LZRC EBOOT that hard-locks the PSP. If the fix fails on an LZRC EBOOT, the launcher goes back to the XMB. | `LAUNCH.TXT`: `lzrc_install=` 0 (no popcorn) or 1 (put back); on -1 (POPS not found, e.g. a POPS-switching plugin) it also lists `modlist_ret`, `modlist_n` and every loaded module |
 | Fail-safe | `main.c` | On an unknown POPS build, patches that can't find their site change nothing, and the game runs as it would without them. | `LAUNCH.TXT` logs the negative result |
 
 POPFEK.PRX (flag bit0, `launcher/popfek`) was the first, ARK-only way to put

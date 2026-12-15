@@ -117,7 +117,7 @@ static int user_main(int argc, char **argv)
 	if (slash)
 		slash[1] = 0;
 
-	lputs("pop-fe launcher v25\n");
+	lputs("pop-fe launcher v26\n");
 	lputs("argv0=");
 	lputs(argc > 0 ? argv[0] : "(none)");
 	lputs("\n");
@@ -187,14 +187,19 @@ static int user_main(int argc, char **argv)
 			 * hard-locks the PSP: go back to the XMB instead.
 			 */
 			if (lz < 0) {
+				if (lz == -1)	/* POPS not found: say what was loaded */
+					pops_find_log();
 				lputs("LZRC decoder not restored: exiting\n");
 				lflush(ka.dir);
 				scePopsManExitVSHKernel(0x80000004);
 				sceKernelExitDeleteThread(0);
 			}
 		}
-		if (flags & 32)
+		if (flags & 32) {
 			lhex("raw_install", raw);
+			if (raw == -1 && (flags & 3) != 2)
+				pops_find_log();
+		}
 		if (flags & (2 | 32))
 			lflush(ka.dir);
 	}

@@ -356,22 +356,12 @@ static int diag_thread(SceSize args, void *argp)
 /* Returns the number of stubs hooked; logs each step through lputs/lhex */
 int diag_install(const char *dir)
 {
-	SceUID mods[64];
 	SceKernelModuleInfo mi;
 	u32 a, modinfo = 0, stub_top, stub_end;
 	int n, i, k, hooked = 0;
 	SceUID th;
 
-	if (sceKernelGetModuleIdList(mods, sizeof(mods), &n) < 0)
-		return -1;
-	for (i = 0; i < n && i < 64; i++) {
-		mi.size = sizeof(mi);
-		if (sceKernelQueryModuleInfo(mods[i], &mi) < 0)
-			continue;
-		if (streq(mi.name, "pops"))
-			break;
-	}
-	if (i >= n || i >= 64) {
+	if (pops_find(&mi) < 0) {
 		lputs("diag: pops not found\n");
 		return -2;
 	}

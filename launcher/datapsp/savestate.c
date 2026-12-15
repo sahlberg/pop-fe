@@ -301,6 +301,7 @@ static int uidish(u32 w)
 
 static void uid_build(void)
 {
+	static SceUID mids[256];	/* modules: as many as pops_find sees */
 	SceUID ids[64];
 	SceKernelModuleInfo mi;
 	int t, n, i, j;
@@ -312,11 +313,11 @@ static void uid_build(void)
 		for (i = 0; i < n && i < 64 && g_nuid < NUID; i++)
 			g_uid[g_nuid++] = ids[i];
 	}
-	if (sceKernelGetModuleIdList(ids, sizeof(ids), &n) >= 0) {
-		for (i = 0; i < n && i < 64 && g_nuid < NUID; i++) {
-			g_uid[g_nuid++] = ids[i];
+	if (sceKernelGetModuleIdList(mids, sizeof(mids), &n) >= 0) {
+		for (i = 0; i < n && i < 256 && g_nuid < NUID; i++) {
+			g_uid[g_nuid++] = mids[i];
 			mi.size = sizeof(mi);
-			if (sceKernelQueryModuleInfo(ids[i], &mi) >= 0 &&
+			if (sceKernelQueryModuleInfo(mids[i], &mi) >= 0 &&
 			    mi.text_addr == g_pops_text) {
 				g_pd_lo = mi.text_addr + mi.text_size;
 				g_pd_hi = g_pd_lo + mi.data_size + mi.bss_size;

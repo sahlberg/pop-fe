@@ -1,5 +1,6 @@
 #ifndef DIAG_H
 #define DIAG_H
+#include <pspkernel.h>
 #include <pspctrl.h>
 void lputs(const char *s);
 void lhex(const char *name, unsigned int v);
@@ -25,6 +26,8 @@ int ss_menu_added(void);
 int ss_menu_site(u32 site);
 int raw_install(void);
 int lzrc_install(void);
+int pops_find(SceKernelModuleInfo *mi);
+void pops_find_log(void);
 u32 ss_cfg(void);
 u32 ss_cfg_size(void);
 void ss_cfg_sanitize(void);
