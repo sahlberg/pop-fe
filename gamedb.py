@@ -49484,6 +49484,7 @@ games = {
 	'title': "DR. SLUMP",
         'pic0': 'https://images.launchbox-app.com/3596ae10-3b69-4cb7-830e-36438ee44ae7.png',
         'pic1': 'https://images.launchbox-app.com/878b51dc-c78a-40f3-a9f4-fba4b8efdbcf.jpg',
+        'snd0': 'https://www.youtube.com/watch?v=wV4vaXdJ4j8&list=PLN-rdCWYGpUk-bzjkNAwWzYadF5oNXxux&index=1',
         'pspconfig': "pspconfigs/Dr Slump/SLPS-01934.bin",
     },
     'SLPM86023': {
