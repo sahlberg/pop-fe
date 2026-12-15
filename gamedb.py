@@ -63753,6 +63753,12 @@ games = {
         # the frame rate.
         'ps3config': 'ps3configs/Need for Speed III - Hot Pursuit/SLPS-01593.BIN',
     },
+    'SLPM80298': {
+    	'id': 'SLPM80298',
+	'title': "OVER DRIVIN' III - HOT PURSUIT (DEMO)",
+        # Same music streamer as SLPS-01593; see there.
+        'ps3config': 'ps3configs/Need for Speed III - Hot Pursuit/SLPM-80298.BIN',
+    },
     'SLPS02099': {
         'url': "games/J/O/SLPS-02099.html",
     	'id': 'SLPS02099',
