@@ -63748,6 +63748,10 @@ games = {
         'url': "games/J/O/SLPS-01593.html",
     	'id': 'SLPS01593',
 	'title': "OVER DRIVIN' III - HOT PURSUIT",
+        # 0x04=0xC8 (seek delay): same music streamer as Need for Speed III; with the default instant
+        # seek its ring-full CdlReadS retry runs at full CD speed inside the CD interrupt and halves
+        # the frame rate.
+        'ps3config': 'ps3configs/Need for Speed III - Hot Pursuit/SLPS-01593.BIN',
     },
     'SLPS02099': {
         'url': "games/J/O/SLPS-02099.html",
