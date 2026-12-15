@@ -12729,6 +12729,9 @@ games = {
         'pic1': 'https://images.launchbox-app.com/78d9cb99-e38c-4cf1-874b-bd3cdeba2fe7.jpg',
         'snd0': 'https://www.youtube.com/watch?v=A_6NN0Y_xuU&list=PLD48C6CD40AA6CEF0&index=1',
         'manual': 'https://www.videogamemanual.com/ps1/Need%20for%20Speed%20III%20-%20Hot%20Pursuit%20(GH)%20(USA).pdf',
+        # 0x04=0xC8 (seek delay): with the default instant seek, the music streamer's ring-full
+        # CdlReadS retry runs at full CD speed inside the CD interrupt and halves the frame rate.
+        'ps3config': 'ps3configs/Need for Speed III - Hot Pursuit/SLUS-00620.BIN',
     },
     'SLUS00602': {
         'url': "games/U/N/SLUS-00602.html",
@@ -29253,8 +29256,10 @@ games = {
         'pic1': 'https://images.launchbox-app.com/78d9cb99-e38c-4cf1-874b-bd3cdeba2fe7.jpg',
         'snd0': 'https://www.youtube.com/watch?v=A_6NN0Y_xuU&list=PLD48C6CD40AA6CEF0&index=1',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/Need%20for%20Speed%20III%20-%20Hot%20Pursuit%20%28USA%29_jp2.zip',
-        # 0x20=0x40: present this 50Hz title correctly on the PS3's 60Hz output. Removes the stutter;
-        # the game's own frame rate is unchanged.
+        # 0x20=0x40: present this 50Hz title correctly on the PS3's 60Hz output (removes the stutter).
+        # 0x04=0xC8 (seek delay): with the default instant seek, the music streamer's ring-full
+        # CdlReadS retry runs at full CD speed inside the CD interrupt and halves the frame rate
+        # (25 -> 35 fps measured).
         'ps3config': 'ps3configs/Need for Speed III - Hot Pursuit/SLES-01154.BIN',
     },
     'SLES03659': {
