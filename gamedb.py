@@ -2237,7 +2237,9 @@ games = {
     'SLED02045': {'id': 'SLED02045', 'title': 'STAR WARS: EPISODE I LA MENACE FANTÔME [DEMO]', 'icon0': None, 'pic0': None, 'pic1': None,},
     'SLED02048': {'id': 'SLED02048', 'title': 'STAR WARS: EPISODIO I LA AMENAZA FANTASMA [DEMO]', 'icon0': None, 'pic0': None, 'pic1': None,},
     'SCED02050': {'id': 'SCED02050', 'title': 'EURO DEMO 06/99 \'SPECIAL\' GER [DEMO]', 'icon0': None, 'pic0': None, 'pic1': None,},
-    'SLED02054': {'id': 'SLED02054', 'title': 'TONY HAWK\'S SKATEBOARDING [DEMO]', 'icon0': None, 'pic0': None, 'pic1': None,},
+    'SLED02054': {'id': 'SLED02054', 'title': 'TONY HAWK\'S SKATEBOARDING [DEMO]', 'icon0': None, 'pic0': None, 'pic1': None,
+        # 50Hz like SLES-02055; same config, see there.
+        'ps3config': 'ps3configs/Tony Hawk\'s Skateboarding/SLED-02054.BIN',},
     'SCED02062': {'id': 'SCED02062', 'title': 'FINAL FANTASY VIII [DEMO]', 'icon0': None, 'pic0': None, 'pic1': None,},
     'SLED02065': {'id': 'SLED02065', 'title': 'PLAYSTATION FUN [DEMO]', 'icon0': None, 'pic0': None, 'pic1': None,},
     'SLED02076': {'id': 'SLED02076', 'title': 'NEXT DEMO 5 [DEMO]', 'icon0': None, 'pic0': None, 'pic1': None,},
