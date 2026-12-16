@@ -80211,5 +80211,27 @@ ppf_fixes = {
             },
         },
         'tags': ['ps3',],
+    },
+    'SLPM86638': {
+        'desc': "Cross Tantei Monogatari 1 - Zenpen: voices replay and the game locks "
+                "under POPS. The prepare callback can run inside SpuStTransfer(PREPARE), "
+                "before the channel state is stored. Store it before the call. Tested on PSP Go.",
+        'hashes': {
+            # Cross Tantei Monogatari 1 - Zenpen (Japan)
+            '1fc43e118bbc68e18427245994da7bc7': {
+                'ppf': 'ppf/SLPM-86638-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLPM86639': {
+        'desc': "Cross Tantei Monogatari 1 - Kouhen: same fix as SLPM86638. Untested.",
+        'hashes': {
+            # Cross Tantei Monogatari 1 - Kouhen (Japan)
+            '8810577efb9253eddc3aef25d5efcdf4': {
+                'ppf': 'ppf/SLPM-86639-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
     }
 }
