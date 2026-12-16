@@ -39502,6 +39502,8 @@ games = {
         'pic0': 'https://images.launchbox-app.com/7b4c6692-2928-4cf9-9a84-7400dd5f6f4b.png',
         'pic1': 'https://images.launchbox-app.com/8e703149-8bcf-444c-bd36-c60ca1c4b5ba.png',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/Tony%20Hawk%27s%20Pro%20Skater%20%28USA%29_jp2.zip',
+        # 0x20=0x40: present this 50Hz title correctly on the PS3's 60Hz output. Removes the flicker.
+        'ps3config': 'ps3configs/Tony Hawk\'s Skateboarding/SLES-02055.BIN',
     },
     'SLES02908': {
         'url': "games/P/T/SLES-02908.html",
