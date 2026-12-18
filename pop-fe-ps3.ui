@@ -556,6 +556,20 @@
           </object>
         </child>
         <child>
+          <object class="ttk.Checkbutton" id="ps_classic_icon0">
+            <property name="command" type="command" cbtype="simple">on_ps_classic</property>
+            <property name="offvalue">off</property>
+            <property name="onvalue">on</property>
+            <property name="text" translatable="yes">PS Classic style</property>
+            <property name="variable">string:ps_classic_variable</property>
+            <layout manager="grid">
+              <property name="column">1</property>
+              <property name="row">4</property>
+              <property name="sticky">w</property>
+            </layout>
+          </object>
+        </child>
+        <child>
           <object class="ttk.Checkbutton" id="data_track_only">
             <property name="command" type="command" cbtype="simple">on_data_track_only</property>
             <property name="offvalue">off</property>

@@ -12,7 +12,7 @@
 # Configs for PSP: https://www.psdevwiki.com/psp/POPS
 
 try:
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 except:
     print('You need to install python module pillow')
 import argparse
@@ -2153,7 +2153,46 @@ def get_image_from_theme(theme, game_id, subdir, image):
     except:
         return None
 
-def get_icon0_from_game(game_id, game, cue, tmpfile, selected_file=None, psn_frame_size=None, psp_ntsc_u_frame=False):
+def _rounded_mask(size, radius, supersample=4):
+    """Anti-aliased rounded-rectangle alpha mask of the given size."""
+    w, h = size
+    m = Image.new('L', (w * supersample, h * supersample), 0)
+    ImageDraw.Draw(m).rounded_rectangle((0, 0, w * supersample - 1, h * supersample - 1),
+                                        radius=radius * supersample, fill=255)
+    return m.resize(size, Image.Resampling.LANCZOS)
+
+def ps_classic_frame(cover, size=(176, 176)):
+    """Frame a cover the way official PS Classics ICON0s look: the cover
+    nearly edge to edge, a thin dark border, slightly rounded corners and a
+    soft drop shadow down and to the right, on a transparent background.
+    All measurements are designed at 176x176 and scale with size."""
+    w, h = size
+    k = min(w, h) / 176
+    border = max(1, round(4 * k))
+    radius = 10 * k
+    x0, y0 = round(4 * k), round(3 * k)
+    bw, bh = w - round(16 * k), h - round(16 * k)
+    sx, sy = round(5 * k), round(6 * k)
+
+    # Drop shadow: the box silhouette, offset, blurred, partly transparent
+    box_mask = _rounded_mask((bw, bh), radius)
+    shadow = Image.new('L', size, 0)
+    shadow.paste(box_mask.point(lambda v: v * 6 // 10), (x0 + sx, y0 + sy))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(4 * k))
+    out = Image.new('RGBA', size, (0, 0, 0, 0))
+    out.putalpha(shadow)
+
+    # Dark border box with the cover inset inside it
+    box = Image.new('RGBA', (bw, bh), (32, 32, 32, 255))
+    box.putalpha(box_mask)
+    inner = cover.convert('RGBA').resize((bw - 2 * border, bh - 2 * border), Image.Resampling.LANCZOS)
+    inner.putalpha(ImageChops.multiply(inner.getchannel('A'),
+                                       _rounded_mask(inner.size, max(0, radius - border))))
+    box.alpha_composite(inner, (border, border))
+    out.alpha_composite(box, (x0, y0))
+    return out
+
+def get_icon0_from_game(game_id, game, cue, tmpfile, selected_file=None, psn_frame_size=None, psp_ntsc_u_frame=False, ps_classic_frame_size=None):
     if selected_file:
         with open(selected_file, 'rb') as f:
             fcb = f.read()
@@ -2177,6 +2216,8 @@ def get_icon0_from_game(game_id, game, cue, tmpfile, selected_file=None, psn_fra
                return None
        else:
            if not game or game_id[:4] == 'UNKN':
+               if ps_classic_frame_size:
+                   return Image.new("RGBA", ps_classic_frame_size, (255,255,255,0))
                if psn_frame_size:
                    return Image.new("RGBA", psn_frame_size[0], (255,255,255,0))
                else:
@@ -2192,6 +2233,8 @@ def get_icon0_from_game(game_id, game, cue, tmpfile, selected_file=None, psn_fra
         return None
     i = Image.open(io.BytesIO(fcb))
 
+    if ps_classic_frame_size:
+        return ps_classic_frame(i, ps_classic_frame_size)
     if psp_ntsc_u_frame:
         im0 = Image.open(io.BytesIO(i0l)).convert('RGBA')
         i = i.resize((60,67), Image.Resampling.LANCZOS)
