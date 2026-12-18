@@ -24,6 +24,8 @@ import re
 import random
 import shutil
 import struct
+import sys
+import time
 have_pycdlib = False
 try:
     import pycdlib
@@ -1987,9 +1989,64 @@ def has_transparency(img):
         return False
 
     
+#
+# Local cache for downloaded images and psxdatacenter pages, so that
+# rebuilding the same game, or redrawing the GUI, does not fetch them again.
+#
+def cache_dir():
+    if sys.platform == 'win32':
+        base = os.environ.get('LOCALAPPDATA') or os.path.expanduser('~/AppData/Local')
+        return os.path.join(base, 'pop-fe', 'Cache')
+    if sys.platform == 'darwin':
+        return os.path.expanduser('~/Library/Caches/pop-fe')
+    base = os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache')
+    return os.path.join(base, 'pop-fe')
+
+# A 404 is remembered for a day, so assets added upstream show up soon.
+CACHE_MISS_TTL = 24 * 3600
+
+def _cached_response(url, status, content):
+    r = requests.models.Response()
+    r.url = url
+    r.status_code = status
+    r._content = content
+    return r
+
+def cached_get(url):
+    """requests.get(url) through the local cache.
+    Returns a requests.Response. Network errors raise as for requests.get."""
+    h = hashlib.sha1(url.encode('utf-8')).hexdigest()
+    d = os.path.join(cache_dir(), h[:2])
+    path = os.path.join(d, h)
+    try:
+        if os.path.exists(path):
+            with open(path, 'rb') as f:
+                return _cached_response(url, 200, f.read())
+        if os.path.exists(path + '.404') and \
+           time.time() - os.path.getmtime(path + '.404') < CACHE_MISS_TTL:
+            return _cached_response(url, 404, b'')
+    except OSError:
+        pass
+
+    ret = requests.get(url)
+    try:
+        if ret.status_code == 200:
+            os.makedirs(d, exist_ok=True)
+            tmp = path + '.%d.tmp' % os.getpid()
+            with open(tmp, 'wb') as f:
+                f.write(ret.content)
+            os.replace(tmp, path)
+        elif ret.status_code == 404:
+            os.makedirs(d, exist_ok=True)
+            with open(path + '.404', 'wb'):
+                pass
+    except OSError:
+        pass
+    return ret
+
 def fetch_cached_file(path):
     try:
-        ret = requests.get(PSX_SITE + path)
+        ret = cached_get(PSX_SITE + path)
     except:
         return None
     print('get', PSX_SITE + path) if verbose else None
@@ -2003,7 +2060,7 @@ def fetch_cached_file(path):
 
 def fetch_cached_binary(path):
     try:
-        ret = requests.get(PSX_SITE + path, stream=True)
+        ret = cached_get(PSX_SITE + path)
     except:
         print('fetch_cached_binary: Failed to fetch file ', PSX_SITE + path)
         return None
@@ -2087,7 +2144,7 @@ def get_image_from_theme(theme, game_id, subdir, image):
     try:
         url = themes[theme]['url'] + '/raw/main/data/' + game_id + '/' + image
         print('Try URL', url) #if verbose else None
-        ret = requests.get(url, stream=True)
+        ret = cached_get(url)
         if ret.status_code != 200:
             return None
 
@@ -2112,7 +2169,7 @@ def get_icon0_from_game(game_id, game, cue, tmpfile, selected_file=None, psn_fra
            if not games[game_id]['icon0']:
                return None
            try:
-               ret = requests.get(games[game_id]['icon0'], stream=True)
+               ret = cached_get(games[game_id]['icon0'])
                if ret.status_code != 200:
                    return None
                fcb = ret.content
@@ -2165,12 +2222,12 @@ def get_pic_from_game(pic, game_id, game, filename):
 
         _h = hashlib.md5(games[game_id][pic].encode('utf-8')).hexdigest()
         f = 'https://github.com/sahlberg/pop-fe-assets/raw/master/' + pic + '/' + _h
-        ret = requests.get(f, stream=True)
+        ret = cached_get(f)
         if ret.status_code == 200:
             print('Found cached prebuilt', pic.upper(), f)
             return Image.open(io.BytesIO(ret.content))
     
-        ret = requests.get(games[game_id][pic], stream=True)
+        ret = cached_get(games[game_id][pic])
         if ret.status_code == 200:
             if ret.apparent_encoding:
                 return Image.open(io.BytesIO(ret.content.decode(ret.apparent_encoding)))
@@ -2242,7 +2299,7 @@ def get_pic1_from_bc(game_id, game, cue):
     
     path = games[game_id]['url'][:-5].replace('games', 'images/hires')
     path = path + '/' + path.split('/')[-1] + '-B-ALL.jpg'
-    ret = requests.get(PSX_SITE + path, stream=True)
+    ret = cached_get(PSX_SITE + path)
     if ret.status_code != 200:
         return Image.new("RGBA", (80, 80), (255,255,255,0))
 
@@ -2254,7 +2311,7 @@ def get_icon0_from_disc(game_id, game, cue, filename):
     
     path = games[game_id]['url'][:-5].replace('games', 'images/hires')
     path = path + '/' + path.split('/')[-1] + '-D-ALL.jpg'
-    ret = requests.get(PSX_SITE + path, stream=True)
+    ret = cached_get(PSX_SITE + path)
     if ret.status_code != 200:
         return Image.new("RGBA", (80, 80), (255,255,255,0))
 
