@@ -56,6 +56,7 @@ class PopFePs3App:
         self.md5_sums = None
         self.real_disc_ids = None
         self.icon0 = None
+        self.icon0_user = None
         self.icon0_tk = None
         self.pic0 = None
         self.pic0_orig = None
@@ -91,6 +92,7 @@ class PopFePs3App:
             'on_icon0_clicked': self.on_icon0_clicked,
             'on_icon0_dropped': self.on_icon0_dropped,
             'on_icon0_from_disc': self.on_icon0_from_disc,
+            'on_ps_classic': self.on_ps_classic,
             'on_pic0_clicked': self.on_pic0_clicked,
             'on_pic0_dropped': self.on_pic0_dropped,
             'on_pic0_disabled': self.on_pic0_disabled,
@@ -138,6 +140,8 @@ class PopFePs3App:
         tooltip.create(self.force_ntsc , "Force the emulator to NTSC. This can cause the game to run\nat the wrong speed when used on a PAL console.")
         self.disc_as_icon0 = builder.get_object("disc_as_icon0")
         tooltip.create(self.disc_as_icon0 , "Use a scan of the disc as the icon")
+        ps_classic_icon0 = builder.get_object("ps_classic_icon0")
+        tooltip.create(ps_classic_icon0 , "Frame the cover like an official PS Classic icon:\nthin dark border, rounded corners and a drop shadow.")
         self.pic1_as_background = builder.get_object("pic1_as_background")
         tooltip.create(self.pic1_as_background , "Use the back of the game box as the background image")
         dto = builder.get_object("data_track_only")
@@ -190,6 +194,7 @@ class PopFePs3App:
             f.write('%s:%s\n' % ('swap', self.builder.get_variable('allow_discswap_variable').get()))
             f.write('%s:%s\n' % ('ntsc', self.builder.get_variable('force_ntsc_variable').get()))
             f.write('%s:%s\n' % ('undither', self.builder.get_variable('psx_undither_variable').get()))
+            f.write('%s:%s\n' % ('psclassic', self.builder.get_variable('ps_classic_variable').get()))
             f.write('%s:%s\n' % ('pkgdir', self.builder.get_variable('pkgdir_variable').get()))
             if self.path_dir:
                 f.write('%s:%s\n' % ('path', self.path_dir))
@@ -207,6 +212,8 @@ class PopFePs3App:
                     self.builder.get_variable('force_ntsc_variable').set(val)
                 if key == 'undither':
                     self.builder.get_variable('psx_undither_variable').set(val)
+                if key == 'psclassic':
+                    self.builder.get_variable('ps_classic_variable').set(val)
                 if key == 'pkgdir':
                     self.builder.get_variable('pkgdir_variable').set(val)
                 if key == 'path':
@@ -243,6 +250,7 @@ class PopFePs3App:
         self.md5_sums = []
         self.real_disc_ids = []
         self.icon0 = None
+        self.icon0_user = None
         self.icon0_tk = None
         self.pic0 = None
         self.pic0_orig = None
@@ -373,6 +381,57 @@ class PopFePs3App:
             c = self.builder.get_object('pic0_canvas', self.master)
             c.create_image(0, 0, image=self.pic0_tk, anchor='nw')
         
+    def ps_classic(self):
+        return self.builder.get_variable('ps_classic_variable').get() == 'on'
+
+    def style_user_icon0(self):
+        # Covers the user dropped or picked are used as-is unless PS Classic
+        # style is on.
+        if self.ps_classic():
+            return popfe.ps_classic_frame(self.icon0_user)
+        return self.icon0_user
+
+    def show_icon0(self):
+        temp_files.append(self.subdir + 'ICON0.PNG')
+        self.icon0.resize((80,80), Image.Resampling.HAMMING).save(self.subdir + 'ICON0.PNG')
+        self.icon0_tk = tk.PhotoImage(file = self.subdir + 'ICON0.PNG')
+        c = self.builder.get_object('icon0_canvas', self.master)
+        c.create_image(0, 0, image=self.icon0_tk, anchor='nw')
+
+    def fetch_icon0(self):
+        disc_id = self.disc_ids[0]
+        game = popfe.get_game_from_gamelist(disc_id)
+        self.icon0 = None
+        self.icon0_user = None
+        if self._theme != '':
+            print('Get icon0 from theme')
+            self.icon0 = popfe.get_image_from_theme(self._theme, disc_id, 'pop-fe-psp-work', 'ICON0.PNG')
+            if not self.icon0:
+                self.icon0 = popfe.get_image_from_theme(self._theme, disc_id, 'pop-fe-psp-work', 'ICON0.png')
+            if self.icon0:
+                self.icon0 = self.icon0.crop(self.icon0.getbbox())
+        if not self.icon0:
+            if self.ps_classic():
+                self.icon0 = popfe.get_icon0_from_game(disc_id, game, self.cue_file_orig, self.subdir + 'ICON0.PNG', ps_classic_frame_size=(176,176))
+            else:
+                self.icon0 = popfe.get_icon0_from_game(disc_id, game, self.cue_file_orig, self.subdir + 'ICON0.PNG', psn_frame_size=((176,176),(138,138)))
+
+    def on_ps_classic(self):
+        self.update_prefs()
+        if self.icon0_user:
+            self.icon0 = self.style_user_icon0()
+        elif self.disc_ids and self.cue_file_orig:
+            self.master.config(cursor='watch')
+            self.master.update()
+            self.fetch_icon0()
+            self.master.config(cursor='')
+        else:
+            return
+        if self.icon0 and self.icon0_disc == 'off':
+            self.show_icon0()
+        if self.disc_ids:
+            self.update_preview()
+
     def update_assets(self):
         if not self.disc_ids:
             return
@@ -393,23 +452,9 @@ class PopFePs3App:
                 self.builder.get_variable('snd0_variable').set(snd0)
                 
         print('Fetching ICON0') if verbose else None
-        self.icon0 = None
-        if self._theme != '':
-            print('Get icon0 from theme')
-            self.icon0 = popfe.get_image_from_theme(self._theme, disc_id, 'pop-fe-psp-work', 'ICON0.PNG')
-            if not self.icon0:
-                self.icon0 = popfe.get_image_from_theme(self._theme, disc_id, 'pop-fe-psp-work', 'ICON0.png')
-            if self.icon0:
-                self.icon0 = self.icon0.crop(self.icon0.getbbox())
-        if not self.icon0:
-            self.icon0 = popfe.get_icon0_from_game(disc_id, game, self.cue_file_orig, self.subdir + 'ICON0.PNG', psn_frame_size=((176,176),(138,138)))
-            
+        self.fetch_icon0()
         if self.icon0:
-            temp_files.append(self.subdir + 'ICON0.PNG')
-            self.icon0.resize((80,80), Image.Resampling.HAMMING).save(self.subdir + 'ICON0.PNG')
-            self.icon0_tk = tk.PhotoImage(file = self.subdir + 'ICON0.PNG')
-            c = self.builder.get_object('icon0_canvas', self.master)
-            c.create_image(0, 0, image=self.icon0_tk, anchor='nw')
+            self.show_icon0()
             
         print('Fetching PIC0') if verbose else None
         self.fetch_pic0()
@@ -557,11 +602,9 @@ class PopFePs3App:
         self.master.config(cursor='')
         if not self.icon0:
             return
-        temp_files.append(self.subdir + 'ICON0.PNG')
-        self.icon0.resize((80,80), Image.Resampling.HAMMING).save(self.subdir + 'ICON0.PNG')
-        self.icon0_tk = tk.PhotoImage(file = self.subdir + 'ICON0.PNG')
-        c = self.builder.get_object('icon0_canvas', self.master)
-        c.create_image(0, 0, image=self.icon0_tk, anchor='nw')
+        self.icon0_user = self.icon0
+        self.icon0 = self.style_user_icon0()
+        self.show_icon0()
         self.update_preview()
         
     def on_icon0_clicked(self, event):
@@ -574,11 +617,9 @@ class PopFePs3App:
             self.icon0 = Image.open(path)
         except:
             return
-        temp_files.append(self.subdir + 'ICON0.PNG')
-        self.icon0.resize((80,80), Image.Resampling.HAMMING).save(self.subdir + 'ICON0.PNG')
-        self.icon0_tk = tk.PhotoImage(file = self.subdir + 'ICON0.PNG')
-        c = self.builder.get_object('icon0_canvas', self.master)
-        c.create_image(0, 0, image=self.icon0_tk, anchor='nw')
+        self.icon0_user = self.icon0
+        self.icon0 = self.style_user_icon0()
+        self.show_icon0()
         self.update_preview()
 
     def on_pic0_dropped(self, event):
