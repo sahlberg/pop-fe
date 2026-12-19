@@ -28,6 +28,7 @@ try:
 except:
     popfe = importlib.import_module("pop-fe")
 from cue import parse_ccd, ccd2cue, write_cue
+import ps_classic
 
 verbose = False
 temp_files = []
@@ -62,6 +63,7 @@ class PopFePs3App:
         self.pic0_orig = None
         self.pic0_path = None
         self.pic0_tk = None
+        self.pic0_ps_classic = False
         self.pic1 = None
         self.pic1_path = None
         self.pic1_tk = None
@@ -256,6 +258,7 @@ class PopFePs3App:
         self.pic0_orig = None
         self.pic0_path = None
         self.pic0_tk = None
+        self.pic0_ps_classic = False
         self.pic1 = None
         self.pic1_path = None
         self.pic1_tk = None
@@ -318,6 +321,9 @@ class PopFePs3App:
         
         if self.pic0_disabled == 'on':
             _pic0 = None
+        elif self.pic0_ps_classic:
+            # the panel fills the whole PIC0 area, no scaling or offset
+            _pic0 = self.pic0_orig
         else:
             _pic0 = popfe.rescale_pic0(self.pic0_orig, popfe.get_pic0_scaling(self.disc_ids[0]), popfe.get_pic0_offset(self.disc_ids[0]))
         if _pic0:
@@ -371,6 +377,12 @@ class PopFePs3App:
             if not self.pic0:
                 self.pic0_orig = popfe.get_image_from_theme(self._theme, disc_id, 'pop-fe-psp-work', 'PIC0.png')
             self.pic0 = self.pic0_orig
+        self.pic0_ps_classic = False
+        if not self.pic0 and self.ps_classic():
+            self.pic0_orig = ps_classic.create_pic0(disc_id, self.md5_sums[0] if self.md5_sums else None,
+                                                    popfe.get_title_from_game(disc_id))
+            self.pic0 = self.pic0_orig
+            self.pic0_ps_classic = True
         if not self.pic0:
             self.pic0_orig = popfe.get_pic0_from_game(disc_id, game, self.cue_file_orig, no_scaling=True)
             self.pic0 = popfe.rescale_pic0(self.pic0_orig, popfe.get_pic0_scaling(disc_id), popfe.get_pic0_offset(disc_id))
@@ -418,15 +430,17 @@ class PopFePs3App:
 
     def on_ps_classic(self):
         self.update_prefs()
+        have_disc = self.disc_ids and self.cue_file_orig
+        self.master.config(cursor='watch')
+        self.master.update()
         if self.icon0_user:
             self.icon0 = self.style_user_icon0()
-        elif self.disc_ids and self.cue_file_orig:
-            self.master.config(cursor='watch')
-            self.master.update()
+        elif have_disc:
             self.fetch_icon0()
-            self.master.config(cursor='')
-        else:
-            return
+        if have_disc:
+            # PS Classic style also swaps PIC0 for the info panel
+            self.fetch_pic0()
+        self.master.config(cursor='')
         if self.icon0 and self.icon0_disc == 'off':
             self.show_icon0()
         if self.disc_ids:
