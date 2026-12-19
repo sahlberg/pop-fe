@@ -76677,18 +76677,21 @@ games = {
     	'id': 'SLPS01248',
 	'title': "ULTRAMAN ULTIMATE FIGHTING EVOLUTION",
         'pic0': 'https://images.launchbox-app.com/446e0d0e-ad45-4bda-9e31-eaaafdffbb83.png',
+        'pic1': 'https://gamesdb-images.launchbox-app.com/r2_37b1ec47-e670-4cdd-9db5-4841400d8c72.png',
     },
     'SLPS91145': {
         'url': "games/J/U/SLPS-91145.html",
     	'id': 'SLPS91145',
 	'title': "ULTRAMAN ULTIMATE FIGHTING EVOLUTION [PLAYSTATION THE BEST]",
         'pic0': 'https://images.launchbox-app.com/446e0d0e-ad45-4bda-9e31-eaaafdffbb83.png',
+        'pic1': 'https://gamesdb-images.launchbox-app.com/r2_37b1ec47-e670-4cdd-9db5-4841400d8c72.png',
     },
     'SLPS01455': {
         'url': "games/J/U/SLPS-01455.html",
     	'id': 'SLPS01455',
 	'title': "ULTRAMAN TIGA & ULTRAMAN DYNA FIGHTING EVOLUTION - NEW GENERATIONS",
         'pic0': 'https://images.launchbox-app.com/bad6152a-fbf5-4f86-8633-11e6a2c2603a.png',
+        'pic1': 'https://gamesdb-images.launchbox-app.com/r2_c93c35b8-4629-4500-bfdb-218125f302a7.png',
     },
     'SLPS00652': {
         'url': "games/J/U/SLPS-00652.html",
