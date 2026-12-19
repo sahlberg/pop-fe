@@ -2161,7 +2161,7 @@ def _rounded_mask(size, radius, supersample=4):
                                         radius=radius * supersample, fill=255)
     return m.resize(size, Image.Resampling.LANCZOS)
 
-def ps_classic_frame(cover, size=(176, 176)):
+def ps_classic_frame(cover, size=(176, 176), shadow=True):
     """Frame a cover the way official PS Classics ICON0s look: the cover
     nearly edge to edge, a thin dark border, slightly rounded corners and a
     soft drop shadow down and to the right, on a transparent background.
@@ -2170,17 +2170,21 @@ def ps_classic_frame(cover, size=(176, 176)):
     k = min(w, h) / 176
     border = max(1, round(4 * k))
     radius = 10 * k
-    x0, y0 = round(4 * k), round(3 * k)
-    bw, bh = w - round(16 * k), h - round(16 * k)
-    sx, sy = round(5 * k), round(6 * k)
-
-    # Drop shadow: the box silhouette, offset, blurred, partly transparent
-    box_mask = _rounded_mask((bw, bh), radius)
-    shadow = Image.new('L', size, 0)
-    shadow.paste(box_mask.point(lambda v: v * 6 // 10), (x0 + sx, y0 + sy))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(4 * k))
     out = Image.new('RGBA', size, (0, 0, 0, 0))
-    out.putalpha(shadow)
+    if shadow:
+        x0, y0 = round(4 * k), round(3 * k)
+        bw, bh = w - round(22 * k), h - round(22 * k)
+        sx, sy = round(8 * k), round(9 * k)
+        # Drop shadow: the box silhouette, offset, blurred, partly transparent
+        box_mask = _rounded_mask((bw, bh), radius)
+        sh = Image.new('L', size, 0)
+        sh.paste(box_mask.point(lambda v: v * 7 // 10), (x0 + sx, y0 + sy))
+        out.putalpha(sh.filter(ImageFilter.GaussianBlur(5 * k)))
+    else:
+        # No shadow: the box nearly fills the icon, centred
+        x0 = y0 = round(4 * k)
+        bw, bh = w - 2 * x0, h - 2 * y0
+        box_mask = _rounded_mask((bw, bh), radius)
 
     # Dark border box with the cover inset inside it
     box = Image.new('RGBA', (bw, bh), (32, 32, 32, 255))
@@ -2192,7 +2196,7 @@ def ps_classic_frame(cover, size=(176, 176)):
     out.alpha_composite(box, (x0, y0))
     return out
 
-def get_icon0_from_game(game_id, game, cue, tmpfile, selected_file=None, psn_frame_size=None, psp_ntsc_u_frame=False, ps_classic_frame_size=None):
+def get_icon0_from_game(game_id, game, cue, tmpfile, selected_file=None, psn_frame_size=None, psp_ntsc_u_frame=False, ps_classic_frame_size=None, ps_classic_shadow=True):
     if selected_file:
         with open(selected_file, 'rb') as f:
             fcb = f.read()
@@ -2234,7 +2238,7 @@ def get_icon0_from_game(game_id, game, cue, tmpfile, selected_file=None, psn_fra
     i = Image.open(io.BytesIO(fcb))
 
     if ps_classic_frame_size:
-        return ps_classic_frame(i, ps_classic_frame_size)
+        return ps_classic_frame(i, ps_classic_frame_size, shadow=ps_classic_shadow)
     if psp_ntsc_u_frame:
         im0 = Image.open(io.BytesIO(i0l)).convert('RGBA')
         i = i.resize((60,67), Image.Resampling.LANCZOS)
@@ -5152,6 +5156,8 @@ if __name__ == "__main__":
                         help='PIC1/screenshot image to use')
     parser.add_argument('--logo',
                         help='Boot/logo image to use')
+    parser.add_argument('--ps-classic', action='store_true',
+                    help='PS Classic style: frame ICON0 like an official PS Classic icon and use an info panel (title, flag, description, disc id) as PIC0. PSP and PS3')
     parser.add_argument('--watermark', action='store_true',
                     help='Add a disc-id/game-title watermark for PSP/PSC')
     parser.add_argument('--list-themes', action='store_true',
@@ -5332,7 +5338,12 @@ if __name__ == "__main__":
             pfs = ((176,176),(138,138))
         if args.psp_dir:
             pfs = ((80,80),(62,62))
-        icon0 = get_icon0_from_game(disc_ids[0], game, args.files[0], subdir + 'ICON0.jpg', psn_frame_size=pfs)
+        if args.ps_classic:
+            icon0 = get_icon0_from_game(disc_ids[0], game, args.files[0], subdir + 'ICON0.jpg', ps_classic_frame_size=(176,176), ps_classic_shadow=not args.psp_dir)
+        else:
+            icon0 = get_icon0_from_game(disc_ids[0], game, args.files[0], subdir + 'ICON0.jpg', psn_frame_size=pfs)
+    elif args.ps_classic and args.cover and not args.theme:
+        icon0 = ps_classic_frame(icon0, shadow=not args.psp_dir)
 
     # PIC0.PNG
     pic0 = None
@@ -5343,6 +5354,12 @@ if __name__ == "__main__":
         pic0 = get_image_from_theme(args.theme, disc_ids[0], subdir, 'PIC0.PNG')
         if not pic0:
             pic0 = get_image_from_theme(args.theme, disc_ids[0], subdir, 'PIC0.png')
+    if not pic0 and not args.pic0 and args.ps_classic:
+        import ps_classic
+        if args.ps3_pkg:
+            pic0 = ps_classic.create_pic0(disc_ids[0], md5_sums[0], get_title_from_game(disc_ids[0]))
+        else:
+            pic0 = ps_classic.create_psp_pic0(disc_ids[0], md5_sums[0], get_title_from_game(disc_ids[0]))
     if not pic0 and not args.pic0:
         print('Fetch PIC0 for', game_title) if verbose else None
         pic0 = get_pic0_from_game(disc_ids[0], game, args.files[0])

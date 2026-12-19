@@ -326,9 +326,26 @@ def game_info(disc_id, md5=None, fallback_title=None):
     return title, desc.get('text', ''), flag, translated
 
 
-def create_pic0(disc_id, md5=None, fallback_title=None, size=(1000, 560)):
+# The panel's size as a fraction of PIC0; the rest of PIC0 stays transparent.
+PANEL_SCALE = 0.9
+# Where the panel's top-left corner goes, as a fraction of PIC0's size.
+PANEL_OFFSET = (0.08, 0.05)
+
+
+def create_pic0(disc_id, md5=None, fallback_title=None, size=(1000, 560),
+                panel_scale=PANEL_SCALE, panel_offset=PANEL_OFFSET):
+    """PIC0 with the panel. The defaults are tuned for the PS3 XMB;
+    the PSP uses the whole 310x180 (panel_scale=1, panel_offset=(0, 0))."""
     title, text, flag, translated = game_info(disc_id, md5, fallback_title)
-    return render_pic0(title, text, disc_id, flag, translated, size)
+    panel = render_pic0(title, text, disc_id, flag, translated,
+                        (round(size[0] * panel_scale), round(size[1] * panel_scale)))
+    im = Image.new('RGBA', size, (0, 0, 0, 0))
+    im.alpha_composite(panel, (round(size[0] * panel_offset[0]), round(size[1] * panel_offset[1])))
+    return im
+
+
+def create_psp_pic0(disc_id, md5=None, fallback_title=None):
+    return create_pic0(disc_id, md5, fallback_title, (310, 180), 1.0, (0, 0))
 
 
 if __name__ == '__main__':

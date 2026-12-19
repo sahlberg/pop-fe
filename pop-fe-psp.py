@@ -23,6 +23,7 @@ try:
     import popfe
 except:
     popfe = importlib.import_module("pop-fe")
+import ps_classic
 from cue import parse_ccd, ccd2cue, write_cue
 
 verbose = False
@@ -57,6 +58,7 @@ class PopFePs3App:
         self.pic0_orig = None
         self.pic0_path = None
         self.pic0_tk = None
+        self.pic0_ps_classic = False
         self.pic1 = None
         self.pic1_path = None
         self.pic1_tk = None
@@ -106,6 +108,7 @@ class PopFePs3App:
             'on_pic0_yoffset': self.on_pic0_yoffset,
             'on_psx_undither': self.on_psx_undither,
             'on_ntsc_u_icon0': self.on_ntsc_u_icon0,
+            'on_ps_classic': self.on_ps_classic,
             'on_manual_dir': self.on_manual_dir,
         }
 
@@ -136,6 +139,8 @@ class PopFePs3App:
         tooltip.create(self.pic0xoffset , "Shift the placement of pic0 horizontally.\n0.1 means shift 10% to the right.\n-0.1 means shift 10% to the left.\nThe resulting image is bounded by the maximum size of the pic0 box.")
         self.pic0yoffset = builder.get_object("pic0yoffset")
         tooltip.create(self.pic0yoffset , "Shift the placement of pic0 vertically.\n0.1 means shift 10% down.\n-0.1 means shift 10% up.\nThe resulting image is bounded by the maximum size of the pic0 box.")
+        ps_classic_cb = builder.get_object("ps_classic")
+        tooltip.create(ps_classic_cb, "PS Classic style: frame the cover like an official PS Classic icon\n(thin dark border, rounded corners, drop shadow) and replace PIC0\nwith an info panel: title, region flag, description and disc id.")
         self.ntsc_u_icon0 = builder.get_object("ntsc_u_icon0")
         tooltip.create(self.ntsc_u_icon0, "Use a NTSC-U PSN style frame for ICON0.\nThis has a thicker left edge with the text \"Playstation\" running along it\nand requires specially cropped covers to be manuallt provided for ICON0.\nPlease crop a cover image to 60x67 pixels and select it by clicking the ICON0 widget.")
         _manual = builder.get_object("manual")
@@ -202,6 +207,7 @@ class PopFePs3App:
         self.pic0_orig = None
         self.pic0_path = None
         self.pic0_tk = None
+        self.pic0_ps_classic = False
         self.pic1 = None
         self.pic1_path = None
         self.pic1_tk = None
@@ -241,6 +247,7 @@ class PopFePs3App:
             f.write('%s:%s\n' % ('watermark', self.builder.get_variable('watermark_variable').get()))
             f.write('%s:%s\n' % ('cdda', self.builder.get_variable('cdda_variable').get()))
             f.write('%s:%s\n' % ('force_ntsc', self.builder.get_variable('force_ntsc_variable').get()))
+            f.write('%s:%s\n' % ('psclassic', self.builder.get_variable('ps_classic_variable').get()))
             f.write('%s:%s\n' % ('pic0_disabled', self.builder.get_variable('pic0_disabled_variable').get()))
             f.write('%s:%s\n' % ('pic1_disabled', self.builder.get_variable('pic1_disabled_variable').get()))
             f.write('%s:%s\n' % ('snd0_disabled', self.builder.get_variable('snd0_disabled_variable').get()))
@@ -269,6 +276,8 @@ class PopFePs3App:
                     self.cdda = val
                 if key == 'force_ntsc':
                     self.builder.get_variable('force_ntsc_variable').set(val)
+                if key == 'psclassic':
+                    self.builder.get_variable('ps_classic_variable').set(val)
                 if key == 'pic0_disabled':
                     self.builder.get_variable('pic0_disabled_variable').set(val)
                     self.disable_pic0 = val
@@ -320,6 +329,12 @@ class PopFePs3App:
             if not self.pic0:
                 self.pic0_orig = popfe.get_image_from_theme(self._theme, disc_id, 'pop-fe-psp-work', 'PIC0.png')
             self.pic0 = self.pic0_orig
+        self.pic0_ps_classic = False
+        if not self.pic0 and self.ps_classic():
+            self.pic0_orig = ps_classic.create_psp_pic0(disc_id, self.md5_sums[0] if self.md5_sums else None,
+                                                        popfe.get_title_from_game(disc_id))
+            self.pic0 = self.pic0_orig
+            self.pic0_ps_classic = True
         if not self.pic0:
             self.pic0_orig = popfe.get_pic0_from_game(disc_id, game, self.cue_file_orig, no_scaling=True)
             self.pic0 = popfe.rescale_pic0(self.pic0_orig, popfe.get_pic0_scaling(disc_id), popfe.get_pic0_offset(disc_id))
@@ -349,7 +364,10 @@ class PopFePs3App:
                 if self.icon0:
                     self.icon0 = self.icon0.crop(self.icon0.getbbox())
             if not self.icon0:
-                self.icon0 = popfe.get_icon0_from_game(disc_id, game, self.cue_file_orig, self.subdir + 'ICON0.PNG', selected_file=self.icon0_path, psp_ntsc_u_frame=self.builder.get_variable('ntsc_u_icon0_variable').get() == 'on', psn_frame_size=((80,80),(62,62)))
+                if self.ps_classic():
+                    self.icon0 = popfe.get_icon0_from_game(disc_id, game, self.cue_file_orig, self.subdir + 'ICON0.PNG', selected_file=self.icon0_path, ps_classic_frame_size=(176,176), ps_classic_shadow=False)
+                else:
+                    self.icon0 = popfe.get_icon0_from_game(disc_id, game, self.cue_file_orig, self.subdir + 'ICON0.PNG', selected_file=self.icon0_path, psp_ntsc_u_frame=self.builder.get_variable('ntsc_u_icon0_variable').get() == 'on', psn_frame_size=((80,80),(62,62)))
             if self.icon0:
                 temp_files.append(self.subdir + 'ICON0.PNG')
                 self.icon0.resize((80,80), Image.Resampling.HAMMING).save(self.subdir + 'ICON0.PNG')
@@ -517,6 +535,9 @@ class PopFePs3App:
 
         if self.pic0_disabled == 'on':
             _pic0 = None
+        elif self.pic0_ps_classic:
+            # the panel fills the whole PIC0 area, no scaling or offset
+            _pic0 = self.pic0_orig
         else:
             _pic0 = popfe.rescale_pic0(self.pic0_orig, popfe.get_pic0_scaling(self.disc_ids[0]), popfe.get_pic0_offset(self.disc_ids[0]))
         if self.pic1_disabled == 'on':
@@ -778,6 +799,16 @@ class PopFePs3App:
     def on_ntsc_u_icon0(self):
         self.update_assets(update_pic0=False, update_pic1=False)
         self.update_prefs()
+
+    def ps_classic(self):
+        return self.builder.get_variable('ps_classic_variable').get() == 'on'
+
+    def on_ps_classic(self):
+        self.update_prefs()
+        self.master.config(cursor='watch')
+        self.master.update()
+        self.update_assets(update_pic1=False)
+        self.master.config(cursor='')
 
 
 if __name__ == "__main__":

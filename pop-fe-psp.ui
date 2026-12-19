@@ -225,6 +225,20 @@
           </object>
         </child>
         <child>
+          <object class="ttk.Checkbutton" id="ps_classic" named="True">
+            <property name="command" type="command" cbtype="simple">on_ps_classic</property>
+            <property name="offvalue">off</property>
+            <property name="onvalue">on</property>
+            <property name="text" translatable="yes">PS Classic style</property>
+            <property name="variable">string:ps_classic_variable</property>
+            <layout manager="grid">
+              <property name="column">0</property>
+              <property name="row">3</property>
+              <property name="sticky">w</property>
+            </layout>
+          </object>
+        </child>
+        <child>
           <object class="ttk.Checkbutton" id="ntsc_u_icon0" named="True">
             <property name="command" type="command" cbtype="simple">on_ntsc_u_icon0</property>
             <property name="offvalue">off</property>
