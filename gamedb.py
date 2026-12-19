@@ -79383,6 +79383,23 @@ ppf_fixes = {
         },
         'tags': ['ps3', 'ps2',],
     },
+    'SCES02834': {
+        'desc': "Crash Bash (Europe): on the PS3 (ps1_netemu) cutscenes run 1.5x too fast and "
+                "drift ahead of the voice, and gameplay speeds up by up to a third. The game waits "
+                "a fixed number of VBlanks per frame (2 in play, 3 in cutscenes) with libetc "
+                "VSync(n), whose wait loop gives up after (n-1)*32768 polls. That is far longer than "
+                "a VBlank on a PS1, but ps1_netemu runs the poll loop faster, so the timeout fires "
+                "and VSync returns a VBlank early. Measured with ps3dbg: cutscenes 2.0 VBlanks per "
+                "frame instead of 3, gameplay down to 1.5 instead of 2. The fix makes the timeout "
+                "8x longer (sll a1,a1,15 -> 18 at 0x80032220), which a PS1 never reaches either.",
+        'hashes': {
+            # Crash Bash (Europe) (En,Fr,De,Es,It)
+            'ef75663472df99309eba029d0172610a': {
+                'ppf': 'ppf/SCES-02834.ppf',
+            },
+        },
+        'tags': ['ps3',],
+    },
     'SLES00053': {
         'desc': 'PPF for PS1 BIOS issue on PS3',
         'ppf': 'ppf/SLES-00053.ppf'
