@@ -12,18 +12,30 @@
  * - The last add_item call of the menu init is redirected: if Screenshot
  *   (label 7, action 37) is not in the list, add label 7 as "Savestates",
  *   state ST_SS (17, %10 == 7, a no-op state).  POPS lays out 7 items.
- * - X on ST_SS swaps the list for two items, labels 0/1 re-rendered as
+ * - X on ST_SS swaps the list for two items, labels 3/1 re-rendered as
  *   "Save State" (ST_SAVE 60) / "Load State" (ST_LOAD 61); O goes back.
+ * - X on either opens the slot picker, like POPS's own disc picker: the
+ *   item reads "Save to  \xab Slot 2 \xbb", left/right picks one of NSLOT slots
+ *   (the arrow disappears at either end), X saves or loads, O goes back.
+ *   Left/right/up/down are hidden from POPS while picking (ss_pick_input).
  * - The logic table sends our states to the shared main-item case; the
- *   draw tables copy the cases that highlight labels 7, 0 and 1.
+ *   draw tables copy the cases that highlight labels 7, 3 and 1.
+ *
+ * Labels 1 and 3 are 512 px wide in every 6.61 build (0 is only 256).
+ * Every text is rendered once, at the first sub_enter, which always comes
+ * before any load: rendering after a load killed the PSP (ss2).
  */
 #include <pspkernel.h>
 #include <psputils.h>
+#include <pspctrl.h>
 #include "diag.h"
 
 #define ST_SS		17
 #define ST_SAVE		60
 #define ST_LOAD		61
+#define LBL_SAVE	3	/* Software Manual's label, 512 px */
+#define LBL_LOAD	1	/* Controller Settings' label, 512 px */
+#define NSLOT		4
 
 /*
  * Where things are in each POPS build (offsets from its text address).
@@ -125,11 +137,25 @@ u32 g_x_v0, g_x_end;		/* used by ss_xtramp */
 
 static u32 T;			/* POPS text */
 static int g_added, g_sub;
+static int g_pick;		/* 0, or ST_SAVE / ST_LOAD while picking a slot */
+static int g_pick_prev;		/* buttons at the last pick peek */
+int g_slot;			/* 0..NSLOT-1: SSTATE<g_slot>.BIN */
 static u32 g_bak[4][8], g_bak_count;
 
 static const u16 s_ss[] = { 'S','a','v','e','s','t','a','t','e','s',0 };
-static const u16 s_save[] = { 'S','a','v','e',' ','S','t','a','t','e',0 };
-static const u16 s_load[] = { 'L','o','a','d',' ','S','t','a','t','e',0 };
+
+/* ASCII -> the UTF-16 POPS's renderer takes; returns the length */
+static u32 utf16(u16 *out, const char *s)
+{
+	u32 n = 0;
+
+	while (s[n]) {
+		out[n] = (u8)s[n];
+		n++;
+	}
+	out[n] = 0;
+	return n;
+}
 
 #define W(off)	(*(volatile u32 *)(T + (off)))
 
@@ -211,7 +237,8 @@ void ss_cfg_sanitize(void)
 		*(volatile int *)(c + CFG_LAST) = stock_state(ST_SS);
 }
 
-static int render(int label, u32 len, const void *ptr)
+/* render a label into its texture; *width = the text's width in texels */
+static int render(int label, u32 len, const void *ptr, u32 *width)
 {
 	struct {
 		u32 tex;
@@ -228,13 +255,102 @@ static int render(int label, u32 len, const void *ptr)
 	l.h = 32;
 	l.len = len;
 	l.ptr = (u32)ptr;
-	return ((int (*)(void *))(T + OFF_RENDER))(&l);
+	i = ((int (*)(void *))(T + OFF_RENDER))(&l);
+	if (width)
+		*width = l.out[0];
+	return i;
 }
 
-/* label textures: 8 bpp, width x 32 (label 0: 256, label 1: 512) */
+/* label textures: 8 bpp, width x 32 (labels 1 and 3: 512) */
 #define TEX_MAX (512 * 32)
 static u8 g_tex_orig[2][TEX_MAX], g_tex_sub[2][TEX_MAX];
+static u8 g_tex_pick[2][NSLOT][TEX_MAX];	/* [0] save, [1] load */
+static u8 g_tex_empty[TEX_MAX], g_tex_bad[TEX_MAX];	/* load refused */
+static u32 g_w_sub[2], g_w_pick[2][NSLOT], g_w_empty, g_w_bad;	/* text widths */
 static int g_have_sub_tex;
+
+/*
+ * POPS draws each menu position as two GE sprites (the text and a copy
+ * offset from it), 0x14 bytes each: {u, v, x, y, z} for two corners.  The
+ * menu init sizes them to the text first rendered there, so a longer text
+ * of ours was clipped to the main list's item at that position ("Save
+ * Stat" in Quit Game's place).  While our list is up, positions 0 and 1
+ * are widened to our texts, and put back by sub_exit.
+ */
+#define POSREC		0x28
+static u32 g_posrec;		/* POPS's position records, 0 if not found */
+static u8 g_posrec_bak[2][POSREC];
+
+/*
+ * Found from the code, so it needs no per-build offset: the draw case of
+ * state 5 is "j f2" and f2 starts "jal drawlist", which sets up
+ * "lui v0,hi; addiu s6,v0,lo" = the records (01g/03g/04g/07g/11g alike).
+ */
+static u32 find_posrec(void)
+{
+	u32 e = W(OFF_JT_DRAWA + 4 * (5 - 3)), w, t, f, a, x, hi = 0;
+	int have = 0;
+
+	w = *(u32 *)(e + 4);
+	if ((w >> 26) != 2)
+		return 0;
+	t = jtarget(e + 4, w);
+	w = *(u32 *)t;
+	if ((w >> 26) != 3)
+		return 0;
+	f = jtarget(t, w);
+	for (a = f; a < f + 0x100; a += 4) {
+		x = *(u32 *)a;
+		if ((x >> 16) == 0x3c02) {		/* lui v0,hi */
+			hi = x & 0xffff;
+			have = 1;
+		} else if ((x >> 16) == 0x2456 && have) {	/* addiu s6,v0,lo */
+			x = (hi << 16) + (u32)(int)(short)(x & 0xffff);
+			return x > T && x < T + 0x400000 ? x : 0;
+		}
+	}
+	return 0;
+}
+
+/* size the sprites of menu position pos to a text wpx texels wide */
+static void set_width(int pos, u32 wpx)
+{
+	volatile short *r0 = (volatile short *)(g_posrec + POSREC * pos), *r;
+	int k, u0;
+
+	if (!g_posrec || !wpx || wpx > 512)
+		return;
+	u0 = r0[5];			/* the text's width now (u of corner 2) */
+	if (u0 <= 0)
+		return;
+	for (k = 0; k < 2; k++) {
+		r = r0 + 10 * k;	/* 0x14 bytes per sprite */
+		r[7] = r[2] + (r[7] - r[2]) * (int)wpx / u0;	/* x2 */
+		r[5] = r[5] * (int)wpx / u0;			/* u2 */
+	}
+}
+
+static void posrec_save(void)
+{
+	int i, p;
+
+	for (p = 0; g_posrec && p < 2; p++)
+		for (i = 0; i < POSREC; i++)
+			g_posrec_bak[p][i] = *(u8 *)(g_posrec + POSREC * p + i);
+}
+
+static void posrec_restore(void)
+{
+	int i, p;
+
+	for (p = 0; g_posrec && p < 2; p++)
+		for (i = 0; i < POSREC; i++)
+			*(u8 *)(g_posrec + POSREC * p + i) = g_posrec_bak[p][i];
+}
+
+/* our list: Save State at position 0, Load State at 1 */
+static void show_save(const u8 *tex, u32 w);
+static void show_load(const u8 *tex, u32 w);
 
 /* save = 1: texture -> buf, else buf -> texture */
 static void tex_copy(u8 *buf, int label, int save)
@@ -293,6 +409,126 @@ int ss_add_c(int label, int action, int pos, u32 isp)
 	return n;
 }
 
+/* render text into label's texture, then copy it to buf; returns its width */
+static u32 render_to(u8 *buf, int label, const char *text)
+{
+	static u16 w[64];
+	u32 width = 0;
+	int r = render(label, utf16(w, text), w, &width);
+
+	if (r < 0)
+		ss_loghex("render_failed", r);
+	tex_copy(buf, label, 1);
+	ss_loghex("render_width", width);
+	return width;
+}
+
+static void show_save(const u8 *tex, u32 w)
+{
+	tex_copy((u8 *)tex, LBL_SAVE, 0);
+	set_width(0, w);
+}
+
+static void show_load(const u8 *tex, u32 w)
+{
+	tex_copy((u8 *)tex, LBL_LOAD, 0);
+	set_width(1, w);
+}
+
+/*
+ * The picker text for slot s: "Save to  \xab Slot 2 \xbb", no arrow at the ends.
+ * Not '<' and '>': POPS's text renderer stops at '<' (it takes it for the
+ * start of a markup tag), so "Save to  < Slot 2 >" showed as "Save to <".
+ */
+static void pick_text(char *out, const char *verb, int s)
+{
+	const char *p;
+	int n = 0;
+
+	for (p = verb; *p; p++)
+		out[n++] = *p;
+	for (p = s > 0 ? "  \xab " : "     "; *p; p++)
+		out[n++] = *p;
+	for (p = "Slot "; *p; p++)
+		out[n++] = *p;
+	out[n++] = '1' + s;
+	if (s < NSLOT - 1) {
+		out[n++] = ' ';
+		out[n++] = (char)0xbb;
+	}
+	out[n] = 0;
+}
+
+/* every label the save/load list can show (labels' own pixels kept by the caller) */
+static void render_all(void)
+{
+	char t[48];
+	int s;
+
+	g_w_sub[0] = render_to(g_tex_sub[0], LBL_SAVE, "Save State");
+	g_w_sub[1] = render_to(g_tex_sub[1], LBL_LOAD, "Load State");
+	for (s = 0; s < NSLOT; s++) {
+		pick_text(t, "Save to", s);
+		g_w_pick[0][s] = render_to(g_tex_pick[0][s], LBL_SAVE, t);
+		pick_text(t, "Load from", s);
+		g_w_pick[1][s] = render_to(g_tex_pick[1][s], LBL_LOAD, t);
+	}
+	g_w_empty = render_to(g_tex_empty, LBL_LOAD, "This slot is empty");
+	g_w_bad = render_to(g_tex_bad, LBL_LOAD, "Saved by another version");
+	ss_log("render_all done\n");
+}
+
+/* show the picker for the item being picked, at g_slot */
+static void pick_show(void)
+{
+	if (g_pick == ST_SAVE)
+		show_save(g_tex_pick[0][g_slot], g_w_pick[0][g_slot]);
+	else
+		show_load(g_tex_pick[1][g_slot], g_w_pick[1][g_slot]);
+}
+
+static void pick_enter(int state)
+{
+	g_pick = state;
+	g_pick_prev = ~0u;	/* ignore buttons already held */
+	pick_show();
+}
+
+static void pick_exit(void)
+{
+	if (g_pick == ST_SAVE)
+		show_save(g_tex_sub[0], g_w_sub[0]);
+	else if (g_pick == ST_LOAD)
+		show_load(g_tex_sub[1], g_w_sub[1]);
+	g_pick = 0;
+}
+
+/*
+ * From the menu's controller peek, on popsmain like the menu itself.
+ * While picking: left/right change the slot, and the d-pad is hidden from
+ * POPS so its cursor stays on the item being picked.
+ */
+void ss_pick_input(SceCtrlData *pad, int n)
+{
+	u32 b, press, dpad = PSP_CTRL_LEFT | PSP_CTRL_RIGHT | PSP_CTRL_UP | PSP_CTRL_DOWN;
+	int i;
+
+	if (!g_pick || n <= 0)
+		return;
+	b = pad[n - 1].Buttons;
+	press = b & ~g_pick_prev;
+	g_pick_prev = b;
+	if ((press & PSP_CTRL_LEFT) && g_slot > 0) {
+		g_slot--;
+		pick_show();
+	} else if ((press & PSP_CTRL_RIGHT) && g_slot < NSLOT - 1) {
+		g_slot++;
+		pick_show();
+	}
+	for (i = 0; i < n; i++)
+		pad[i].Buttons &= ~dpad;
+}
+
 static void sub_enter(void)
 {
 	int i;
@@ -304,34 +540,32 @@ static void sub_enter(void)
 		g_bak[3][i] = W(OFF_ACT + 4 * i);
 	}
 	g_bak_count = W(OFF_COUNT);
-	W(OFF_P2L) = 0;
-	W(OFF_P2L + 4) = 1;
+	W(OFF_P2L) = LBL_SAVE;
+	W(OFF_P2L + 4) = LBL_LOAD;
 	W(OFF_ACT) = ST_SAVE;
 	W(OFF_ACT + 4) = ST_LOAD;
 	W(OFF_REV) = 0;		/* 60 % 10 */
 	W(OFF_REV + 4) = 1;	/* 61 % 10 */
-	W(OFF_L2P) = 0;
-	W(OFF_L2P + 4) = 1;
+	W(OFF_L2P + 4 * LBL_SAVE) = 0;
+	W(OFF_L2P + 4 * LBL_LOAD) = 1;
 	W(OFF_COUNT) = 2;
 	/*
 	 * Keep POPS's label pixels, and render ours only once: after a load,
 	 * the font library's own state (not restored) and its buffers in POPS's
 	 * heap (restored) disagree, and rendering then killed the PSP (ss2).
 	 */
-	tex_copy(g_tex_orig[0], 0, 1);
-	tex_copy(g_tex_orig[1], 1, 1);
+	tex_copy(g_tex_orig[0], LBL_SAVE, 1);
+	tex_copy(g_tex_orig[1], LBL_LOAD, 1);
 	if (!g_have_sub_tex) {
-		ss_loghex("render_save", render(0, ulen(s_save), s_save));
-		ss_loghex("render_load", render(1, ulen(s_load), s_load));
-		tex_copy(g_tex_sub[0], 0, 1);
-		tex_copy(g_tex_sub[1], 1, 1);
+		render_all();
 		g_have_sub_tex = 1;
-	} else {
-		tex_copy(g_tex_sub[0], 0, 0);
-		tex_copy(g_tex_sub[1], 1, 0);
 	}
+	posrec_save();
+	show_save(g_tex_sub[0], g_w_sub[0]);
+	show_load(g_tex_sub[1], g_w_sub[1]);
 	W(OFF_STATE) = ST_SAVE;
 	g_sub = 1;
+	g_pick = 0;
 }
 
 static void sub_exit(void)
@@ -345,10 +579,12 @@ static void sub_exit(void)
 		W(OFF_ACT + 4 * i) = g_bak[3][i];
 	}
 	W(OFF_COUNT) = g_bak_count;
-	tex_copy(g_tex_orig[0], 0, 0);
-	tex_copy(g_tex_orig[1], 1, 0);
+	tex_copy(g_tex_orig[0], LBL_SAVE, 0);
+	tex_copy(g_tex_orig[1], LBL_LOAD, 0);
+	posrec_restore();
 	W(OFF_STATE) = ST_SS;
 	g_sub = 0;
+	g_pick = 0;
 }
 
 /* X pressed on one of our states (from ss_xtramp) */
@@ -366,6 +602,14 @@ void ss_x_c(int state)
 	}
 	if (!g_sub)
 		return;
+	if (!g_pick) {			/* X on Save/Load State: pick a slot */
+		if (state == ST_SAVE || state == ST_LOAD)
+			pick_enter(state);
+		return;
+	}
+	if (state != g_pick)
+		return;
+	ss_loghex("slot", g_slot);
 	if (state == ST_SAVE) {
 		ss_log("== menu save\n");
 		ss_logflush();
@@ -392,7 +636,11 @@ void ss_x_c(int state)
 		r = ss_load();		/* returns only if refused */
 		ss_loghex("load_refused", r);
 		ss_logflush();
-		sub_exit();
+		/* stay in the picker and say why: -1 = no file */
+		if (r == -1)
+			show_load(g_tex_empty, g_w_empty);
+		else
+			show_load(g_tex_bad, g_w_bad);
 	}
 }
 
@@ -400,7 +648,10 @@ void ss_x_c(int state)
 void ss_back_c(int state)
 {
 	if (g_sub && (state == ST_SAVE || state == ST_LOAD)) {
-		sub_exit();
+		if (g_pick)
+			pick_exit();
+		else
+			sub_exit();
 		return;
 	}
 	pops_close(stock_state(state));
@@ -484,6 +735,8 @@ int ss_menu_install(u32 text)
 		L = 0;
 		return r;
 	}
+	g_posrec = find_posrec();
+	lhex("posrec", g_posrec ? g_posrec - T : 0);
 	lui3 = W(OFF_X3 + 4);
 	g_x_v0 = (lui3 & 0xffff) << 16;
 	g_x_end = T + OFF_END;
@@ -492,12 +745,12 @@ int ss_menu_install(u32 text)
 	W(OFF_JT_LOGIC + 4 * (ST_SS - 3)) = T + OFF_GENERIC;
 	W(OFF_JT_LOGIC + 4 * (ST_SAVE - 3)) = T + OFF_GENERIC;
 	W(OFF_JT_LOGIC + 4 * (ST_LOAD - 3)) = T + OFF_GENERIC;
-	/* draw: highlight label 7 / 0 / 1 like Screenshot / Quit / Controller */
+	/* draw: highlight label 7 / 3 / 1 like Screenshot / Manual / Controller */
 	W(OFF_JT_DRAWA + 4 * (ST_SS - 3)) = W(OFF_JT_DRAWA + 4 * (37 - 3));
-	W(OFF_JT_DRAWA + 4 * (ST_SAVE - 3)) = W(OFF_JT_DRAWA + 4 * (5 - 3));
+	W(OFF_JT_DRAWA + 4 * (ST_SAVE - 3)) = W(OFF_JT_DRAWA + 4 * (4 - 3));
 	W(OFF_JT_DRAWA + 4 * (ST_LOAD - 3)) = W(OFF_JT_DRAWA + 4 * (42 - 3));
 	W(OFF_JT_DRAWB + 4 * (ST_SS - 3)) = W(OFF_JT_DRAWB + 4 * (37 - 3));
-	W(OFF_JT_DRAWB + 4 * (ST_SAVE - 3)) = W(OFF_JT_DRAWB + 4 * (5 - 3));
+	W(OFF_JT_DRAWB + 4 * (ST_SAVE - 3)) = W(OFF_JT_DRAWB + 4 * (4 - 3));
 	W(OFF_JT_DRAWB + 4 * (ST_LOAD - 3)) = W(OFF_JT_DRAWB + 4 * (42 - 3));
 	/* X on an unmatched state < 21: case 3 stays, the rest -> ss_xtramp */
 	W(OFF_X3) = beq_a0_v0(T + OFF_X3, T + OFF_CASE3);

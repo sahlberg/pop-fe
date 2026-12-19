@@ -5171,7 +5171,7 @@ if __name__ == "__main__":
                     help='Enable swap_discs option (only valid for PS3 PKG)')
     parser.add_argument('--psp-savestates', action='store_true',
                         help='EXPERIMENTAL: add Save State/Load State to the PSP\'s '
-                        'PS-button menu (one slot, SSTATE0.BIN next to the EBOOT). '
+                        'PS-button menu (four slots, SSTATE0..3.BIN next to the EBOOT). '
                         'Works on the PSP-1000, 2000, 3000 and E1000 (6.61 POPS, '
                         'CFW); not yet on the PSP Go, where the game runs as usual')
     parser.add_argument('--ps3-no-lzrc', action='store_true',

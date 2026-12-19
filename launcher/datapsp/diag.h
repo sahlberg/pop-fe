@@ -13,6 +13,8 @@ extern volatile int g_vc_off;
 extern unsigned int g_pops_text;
 
 void ss_menu_peek(SceCtrlData *pad, int n);
+void ss_pick_input(SceCtrlData *pad, int n);
+extern int g_slot;
 int ss_init(const char *dir);
 int ss_save(void);
 int ss_load(void);

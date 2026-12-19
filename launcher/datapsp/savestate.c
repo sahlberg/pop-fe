@@ -6,7 +6,7 @@
  * Temporary controls while the menu is open: L+SQUARE saves, L+TRIANGLE
  * loads.  Both are hidden from POPS.
  *
- * Save: setjmp, then write SSTATE0.BIN = header (with the context) + user
+ * Save: setjmp, then write SSTATE<slot>.BIN = header (with the context) + user
  * memory + scratchpad + VRAM.  Load: check the header, hand the file to the
  * "sswork" thread and wait on a semaphore without touching the stack
  * (ss_wait_jump); sswork copies the image back, skipping every module but
@@ -106,6 +106,21 @@ static void path_of(char *path, const char *name)
 		;
 }
 
+/* the file of the slot picked in the menu (menu.c): SSTATE0..3.BIN */
+extern int g_slot;
+
+static void slot_path(char *path)
+{
+	char name[12];
+	const char *t = "SSTATE0.BIN";
+	int i;
+
+	for (i = 0; i < 12; i++)
+		name[i] = t[i];
+	name[6] = '0' + (g_slot & 3);
+	path_of(path, name);
+}
+
 static void sflush(void)
 {
 	char path[300];
@@ -184,7 +199,8 @@ int ss_save(void)
 		g_hdr.h.reg[r][0] = g_reg[r].addr;
 		g_hdr.h.reg[r][1] = g_reg[r].len;
 	}
-	path_of(path, "SSTATE0.BIN");
+	slot_path(path);
+	shex("save_slot", g_slot);
 	ss_log("save: opening\n");
 	ss_logflush();
 	fd = sceIoOpen(path, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC, 0777);
@@ -552,7 +568,8 @@ int ss_load(void)
 	u32 want = SS_HDR;
 	int r, rh, size;
 
-	path_of(path, "SSTATE0.BIN");
+	slot_path(path);
+	shex("load_slot", g_slot);
 	g_fd = sceIoOpen(path, PSP_O_RDONLY, 0777);
 	if (g_fd < 0)
 		return -1;
@@ -632,6 +649,7 @@ void __attribute__((noinline)) ss_menu_peek(SceCtrlData *pad, int n)
 
 	if (n <= 0)
 		return;
+	ss_pick_input(pad, n);		/* the slot picker's left/right */
 	b = pad[n - 1].Buttons;
 	if ((b & want) && (b & (PSP_CTRL_SQUARE | PSP_CTRL_TRIANGLE))) {
 		if (!g_latched) {
@@ -681,7 +699,7 @@ int ss_init(const char *dir)
 				   PSP_THREAD_ATTR_USER, NULL);
 	if (th >= 0)
 		sceKernelStartThread(th, 0, NULL);
-	sputs("== ss_init v7\n");
+	sputs("== ss_init v8 (4 slots)\n");
 	shex("pops_text", g_pops_text);
 	shex("sema_go", g_sema_go);
 	shex("sema_done", g_sema_done);
