@@ -11,7 +11,9 @@ import shutil
 import struct
 import subprocess
 import tkinter as tk
+import tkinter.messagebox
 import tkinter.ttk as ttk
+import webbrowser
 import zipfile
 
 
@@ -481,6 +483,8 @@ class PopFePs3App:
             self.builder.get_object('manual', self.master).config(state='enabled')
             self.builder.get_object('manual_dir', self.master).config(state='enabled')
             self.update_assets()
+            # after the window has caught up with the new disc
+            self.master.after(100, self.ps_classic_notice)
             
             self.builder.get_object('disc1', self.master).config(state='disabled')
             self.builder.get_object('disc2', self.master).config(state='normal')
@@ -809,6 +813,18 @@ class PopFePs3App:
         self.master.update()
         self.update_assets(update_pic1=False)
         self.master.config(cursor='')
+        if self.ps_classic():
+            self.master.after(100, self.ps_classic_notice)
+
+    def ps_classic_notice(self):
+        """Ask for help when the info panel has no description, or only an
+        unverified AI one."""
+        if not self.pic0_ps_classic or self.pic0_disabled == 'on' or not self.disc_ids:
+            return
+        n = ps_classic.description_notice(self.disc_ids[0], self.md5_sums[0] if self.md5_sums else None,
+                                          popfe.get_title_from_game(self.disc_ids[0]))
+        if n and tk.messagebox.askyesno(n[0], n[1], parent=self.master):
+            webbrowser.open(n[2])
 
 
 if __name__ == "__main__":

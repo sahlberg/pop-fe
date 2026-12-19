@@ -10,6 +10,7 @@
 import math
 import os
 import re
+import urllib.parse
 
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
@@ -324,6 +325,49 @@ def game_info(disc_id, md5=None, fallback_title=None):
     else:
         title = (fallback_title or disc_id).title()
     return title, desc.get('text', ''), flag, translated
+
+
+ISSUE_URL = 'https://github.com/sahlberg/pop-fe/issues/new'
+
+
+def description_notice(disc_id, md5=None, fallback_title=None):
+    """For the GUIs. None when the disc has a checked description, else
+    (dialog title, message, URL of a pre-filled GitHub issue)."""
+    desc = description_by_serial.get(disc_id)
+    if desc and not desc.get('review'):
+        return None
+    title = game_info(disc_id, md5, fallback_title)[0]
+    serial = disc_id[:4] + '-' + disc_id[4:]
+    if desc:
+        head = 'Can you help check this description?'
+        msg = ('The description for %s was written by an AI and has not been '
+               'checked by a person yet, so it may not be quite right.\n\n'
+               'Do you know this game? Your help would make a real difference. '
+               'A better text, or simply telling us the current one is fine, '
+               'improves the panel for everyone who plays %s with pop-fe.' % (title, title))
+    else:
+        head = 'Can you help describe this game?'
+        msg = ('There is no description for %s yet, so its info panel only '
+               'shows the title.\n\n'
+               'Do you know this game? A couple of sentences about what kind of '
+               'game it is and what you do in it would make a real difference: '
+               'your text will be shown to everyone who plays %s with pop-fe.' % (title, title))
+    msg += ('\n\nIt only takes a minute. Click Yes and a GitHub page opens with '
+            'everything filled in: write your text in your own words and send it. '
+            'All you need is a free GitHub account (or just send a PR with '
+            'the change).\n\n'
+            'Would you like to help?')
+    body = 'Game: %s\nDisc id: %s\n\n' % (title, serial)
+    if desc:
+        body += ('Current text (written by an AI, not checked yet):\n> %s\n\n'
+                 'My suggestion (your own words are perfect; or just write '
+                 '"the current text is fine"):\n\n' % desc['text'])
+    else:
+        body += ('My suggestion (a couple of sentences about what kind of game it is '
+                 'and what you do in it; your own words are perfect):\n\n')
+    url = ISSUE_URL + '?' + urllib.parse.urlencode(
+        {'title': 'PS Classic description for %s (%s)' % (title, serial), 'body': body})
+    return head, msg, url
 
 
 # The panel's size as a fraction of PIC0; the rest of PIC0 stays transparent.

@@ -13,7 +13,9 @@ import requests
 import shutil
 import subprocess
 import tkinter as tk
+import tkinter.messagebox
 import tkinter.ttk as ttk
+import webbrowser
 from tkinterdnd2 import *
 import zipfile
 
@@ -445,6 +447,18 @@ class PopFePs3App:
             self.show_icon0()
         if self.disc_ids:
             self.update_preview()
+        if self.ps_classic():
+            self.master.after(100, self.ps_classic_notice)
+
+    def ps_classic_notice(self):
+        """Ask for help when the info panel has no description, or only an
+        unverified AI one."""
+        if not self.pic0_ps_classic or self.pic0_disabled == 'on' or not self.disc_ids:
+            return
+        n = ps_classic.description_notice(self.disc_ids[0], self.md5_sums[0] if self.md5_sums else None,
+                                          popfe.get_title_from_game(self.disc_ids[0]))
+        if n and tk.messagebox.askyesno(n[0], n[1], parent=self.master):
+            webbrowser.open(n[2])
 
     def update_assets(self):
         if not self.disc_ids:
@@ -564,6 +578,8 @@ class PopFePs3App:
             self.builder.get_object('manual', self.master).config(state='enabled')
             self.builder.get_object('manual_dir', self.master).config(state='enabled')
             self.update_assets()
+            # after the window has caught up with the new disc
+            self.master.after(100, self.ps_classic_notice)
             
         elif disc == 'd2':
             self.builder.get_object('discid2', self.master).config(state='normal')
