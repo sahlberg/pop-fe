@@ -17404,6 +17404,11 @@ games = {
 	'title': "VR GOLF '97",
         'pic0': 'https://images.launchbox-app.com/0c4812d2-8dff-4cb6-adf4-82862bd17bed.png',
         'manual': 'https://www.videogamemanual.com/ps1/VR%20Golf%20\'97%20(USA).pdf',
+        # flags bit 0: the game draws 256 lines but shows 240, so POPS treats
+        # every draw as render-to-texture and recopies texture pages
+        # ~1,400 times a frame (stutter, commentary drops); the flag turns
+        # that heuristic off.
+        'pspconfig': "pspconfigs/VR Golf '97/SLUS-00198.bin",
     },
     'SLUS00625': {
         'url': "games/U/V/SLUS-00625.html",
@@ -42240,6 +42245,9 @@ games = {
     	'id': 'SLPS00298',
 	'title': "ACTUA GOLF",
         'pic0': 'https://images.launchbox-app.com/1557f6a9-e88d-409a-8f2a-c58dde7c789f.png',
+        # Same as SLUS00198 (VR Golf '97): flags bit 0 stops POPS recopying
+        # texture pages on every draw.
+        'pspconfig': "pspconfigs/Actua Golf/SLPS-00298.bin",
     },
     'SLPM86078': {
         'url': "games/J/A/SLPM-86078.html",
