@@ -78996,6 +78996,35 @@ ppf_fixes = {
         },
         'tags': ['psp',],
     },
+    'SLUS00696': {
+        'desc': 'Heart of Darkness: on PSP the main menu is corrupt and pressing '
+                'a direction there can crash. The game keeps data in spare VRAM '
+                'and reads it back with StoreImage in full 1024-pixel rows; '
+                "POPS's fast VRAM-to-RAM DMA path packs width and height into "
+                'one GE size word, and a width of 1024 overflows into the height, '
+                'so part of every such read never arrives. libgpu now reads the '
+                'first 1-16 words of each StoreImage by CPU, which puts POPS on '
+                'its correct copy path, and the DMA finishes the rest there.',
+        'hashes': {
+            # Heart of Darkness (USA) (Disc 1) -- hardware-tested on PSP
+            'b436c38977924755b3cc29c45af20204': {
+                'ppf-psp': 'ppf/SLUS-00696-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLUS00741': {
+        'desc': 'Heart of Darkness (disc 2): same POPS StoreImage fix as '
+                'SLUS-00696; the executable is byte-identical to disc 1.',
+        'hashes': {
+            # Heart of Darkness (USA) (Disc 2) -- same three words at the same
+            # addresses as the tested disc 1; disc 2 not played on hardware
+            '6144d1d79507f3fb66ecfc9849ebc8ad': {
+                'ppf-psp': 'ppf/SLUS-00741-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
     'SLES02618': {
         'desc': "Brunswick Circuit Pro Bowling 2 (Europe): same POPS stale "
                 "stack-argument read as SLUS-00856, same seven-word fix, shifted by "
