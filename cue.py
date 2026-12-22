@@ -159,7 +159,7 @@ def write_cue(cue, file):
             o.write("  TRACK %d %s\n" % (track, cue['TRACKS'][track]['MODE']))
             if cue['TRACKS'][track]['MODE'] == 'AUDIO' and 0 not in cue['TRACKS'][track]['INDEX']:
                 # add preamble
-                sector = cue['TRACKS'][track]['INDEX'][idx]['STARTSECT'] - 150
+                sector = cue['TRACKS'][track]['INDEX'][1]['STARTSECT'] - 150
                 frames = int(sector % 75)
                 sector = sector - frames
                 secs = int((sector / 75) % 60)
