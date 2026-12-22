@@ -79025,6 +79025,135 @@ ppf_fixes = {
         },
         'tags': ['psp',],
     },
+    'SLES00461': {
+        'desc': 'Heart of Darkness (Europe, disc 1): same POPS StoreImage fix as '
+                'SLUS-00696, three words in the libgpu StoreImage driver.',
+        'hashes': {
+            # Heart of Darkness (Europe) (Disc 1) -- hardware-tested on PSP (vanilla menu corrupt, fixed menu and screen change work)
+            'ee6c19d514354d6891c6a126f5b208bb': {
+                'ppf-psp': 'ppf/SLES-00461-psp.ppf',
+            },
+            # Heart of Darkness (Europe) (Disc 1) (EDC) -- same executable and PPF records as the tested dump; not played
+            '77e4b002491b94688944dedfadb120cc': {
+                'ppf-psp': 'ppf/SLES-00461-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLES10461': {
+        'desc': 'Heart of Darkness (Europe, disc 2): same POPS StoreImage fix as '
+                'SLUS-00696, three words in the libgpu StoreImage driver.',
+        'hashes': {
+            # Heart of Darkness (Europe) (Disc 2) -- located by pattern, UNTESTED
+            '358d92e3bdfbc513d9854dc8ba95871c': {
+                'ppf-psp': 'ppf/SLES-10461-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLES00462': {
+        'desc': 'Heart of Darkness (France, disc 1): same POPS StoreImage fix as '
+                'SLUS-00696, three words in the libgpu StoreImage driver.',
+        'hashes': {
+            # Heart of Darkness (France) (Disc 1) -- located by pattern, UNTESTED
+            '76c5fc3426db399b11ee5840ef44fba9': {
+                'ppf-psp': 'ppf/SLES-00462-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLES10462': {
+        'desc': 'Heart of Darkness (France, disc 2): same POPS StoreImage fix as '
+                'SLUS-00696, three words in the libgpu StoreImage driver.',
+        'hashes': {
+            # Heart of Darkness (France) (Disc 2) -- located by pattern, UNTESTED
+            '7ad0368076cc746d0dabbba2b3057524': {
+                'ppf-psp': 'ppf/SLES-10462-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLES00463': {
+        'desc': 'Heart of Darkness (Germany, disc 1): same POPS StoreImage fix as '
+                'SLUS-00696, three words in the libgpu StoreImage driver.',
+        'hashes': {
+            # Heart of Darkness (Germany) (Disc 1) -- located by pattern, UNTESTED
+            '12096952f7f0b6d4c3d11706412edbff': {
+                'ppf-psp': 'ppf/SLES-00463-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLES10463': {
+        'desc': 'Heart of Darkness (Germany, disc 2): same POPS StoreImage fix as '
+                'SLUS-00696, three words in the libgpu StoreImage driver.',
+        'hashes': {
+            # Heart of Darkness (Germany) (Disc 2) -- located by pattern, UNTESTED
+            'bce4b48879b5ef5e2bbdf4002abc152a': {
+                'ppf-psp': 'ppf/SLES-10463-psp.ppf',
+            },
+            # Heart of Darkness (Germany) (Disc 2) (EDC) -- located by pattern, UNTESTED
+            '4123e337fadcd97090c2f2cc230f0265': {
+                'ppf-psp': 'ppf/SLES-10463-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLES00464': {
+        'desc': 'Heart of Darkness (Italy, disc 1): same POPS StoreImage fix as '
+                'SLUS-00696, three words in the libgpu StoreImage driver.',
+        'hashes': {
+            # Heart of Darkness (Italy) (Disc 1) -- located by pattern, UNTESTED
+            'f6308993286e8b7ebfad651f6fc1fb46': {
+                'ppf-psp': 'ppf/SLES-00464-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLES10464': {
+        'desc': 'Heart of Darkness (Italy, disc 2): same POPS StoreImage fix as '
+                'SLUS-00696, three words in the libgpu StoreImage driver.',
+        'hashes': {
+            # Heart of Darkness (Italy) (Disc 2) -- located by pattern, UNTESTED
+            'e22f2ed3a2a899f8f929e4caa3b48715': {
+                'ppf-psp': 'ppf/SLES-10464-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLES00465': {
+        'desc': 'Heart of Darkness (Spain, disc 1): same POPS StoreImage fix as '
+                'SLUS-00696, three words in the libgpu StoreImage driver.',
+        'hashes': {
+            # Heart of Darkness (Spain) (Disc 1) -- located by pattern, UNTESTED
+            '47b65c97606cd6a42486b8f8877b9311': {
+                'ppf-psp': 'ppf/SLES-00465-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLES10465': {
+        'desc': 'Heart of Darkness (Spain, disc 2): same POPS StoreImage fix as '
+                'SLUS-00696, three words in the libgpu StoreImage driver.',
+        'hashes': {
+            # Heart of Darkness (Spain) (Disc 2) -- located by pattern, UNTESTED
+            '44d59c6783bbca99845b11fa6627d3ff': {
+                'ppf-psp': 'ppf/SLES-10465-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLED01351': {
+        'desc': 'Heart of Darkness (France, demo): same POPS StoreImage fix as '
+                'SLUS-00696, three words in the libgpu StoreImage driver.',
+        'hashes': {
+            # Heart of Darkness (France) (Demo) -- located by pattern, UNTESTED
+            'fb3857d2bfc3d72bab62f5b17570fd3a': {
+                'ppf-psp': 'ppf/SLED-01351-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
     'SLES02618': {
         'desc': "Brunswick Circuit Pro Bowling 2 (Europe): same POPS stale "
                 "stack-argument read as SLUS-00856, same seven-word fix, shifted by "
