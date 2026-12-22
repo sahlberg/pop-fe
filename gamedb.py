@@ -9709,6 +9709,9 @@ games = {
         'pic0': 'https://images.launchbox-app.com/b5ddf2c5-6061-47b2-9519-79410d0bdacb.png',
         'pic1': 'https://ftw.usatoday.com/gcdn/authoring/images/smg/2025/03/06/SFTW/81793581007-90-745123.jpeg?crop=999,563,x0,y38&width=999&height=499&format=pjpg&auto=webp',
         'manual': 'https://www.videogamemanual.com/ps1/Fox%20Sports%20Golf%20\'99%20(USA).pdf',
+        # Same engine as SLUS00198 (VR Golf '97): flags bit 0 stops POPS
+        # recopying texture pages on every draw.
+        'pspconfig': "pspconfigs/FOX Sports Golf '99/SLUS-00636.bin",
     },
     'SLUS00925': {
         'url': "games/U/F/SLUS-00925.html",
@@ -78974,6 +78977,21 @@ ppf_fixes = {
             # Eggs of Steel - Charlie's Eggcellent Adventure (USA) -- hardware-tested on PSP
             '2a9c0adc213b8e1471bd8976cf241ee6': {
                 'ppf-psp': 'ppf/SLUS-00751-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLUS00636': {
+        'desc': "FOX Sports Golf '99: on PSP the main-menu music stutters. The "
+                'menu draws its text a glyph at a time, uploading each glyph '
+                '(7 words) to VRAM with LoadImage; libgpu sends uploads under 16 '
+                'words with CPU writes, and POPS flushes its GE list and waits '
+                'once per CPU-written word. Uploads under 16 words now go by '
+                'DMA as one block, so each glyph costs one flush.',
+        'hashes': {
+            # FOX Sports Golf '99 (USA) -- hardware-tested on PSP
+            '67fffa68bf3d95b213d4b867bdc02eb3': {
+                'ppf-psp': 'ppf/SLUS-00636-psp.ppf',
             },
         },
         'tags': ['psp',],
