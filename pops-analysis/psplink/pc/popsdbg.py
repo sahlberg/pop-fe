@@ -486,6 +486,24 @@ class Debugger:
         self.flush()
         print('breakpoint at %08x (was %08x)%s' % (addr, bps[addr], '' if self.flushed() else
               ' (POPS has not retranslated yet: it will at its next new block)'))
+        if bps[addr] == 0xffffffff:
+            print('warning: %08x held ffffffff, which is not code: is the program loaded yet? If code '
+                  'loads over the breakpoint, the breakpoint is lost (popsbpdel will not restore it)' % addr)
+
+    def _restore(self, addr, orig, quiet=False):
+        """Put the original word back, but only if our break is still there.  If the
+        game loaded new code over the breakpoint (an overlay, or the main program
+        loading after the boot program), the saved word is stale: writing it back
+        would corrupt the new code (HoD 2026-12-22: a breakpoint set during the
+        intro restored 0xffffffff over the freshly loaded jal and crashed the game)."""
+        now = self.g.w32(addr)
+        if now == BREAK:
+            self.g.write(addr, struct.pack('<I', orig))
+            if not quiet:
+                print('removed %08x' % addr)
+        else:
+            print('removed %08x from the list; memory left alone: it now holds %08x, not our break '
+                  '(new code was loaded over it)' % (addr, now))
 
     def c_popsbpdel(self, a):
         """popsbpdel addr|all: remove guest breakpoints (restores the words)"""
@@ -493,9 +511,8 @@ class Debugger:
         gone = []
         for addr in (list(bps) if a[0] == 'all' else [ram_addr(num(a[0]))]):
             if addr in bps:
-                self.g.write(addr, struct.pack('<I', bps.pop(addr)))
+                self._restore(addr, bps.pop(addr))
                 gone.append(addr)
-                print('removed %08x' % addr)
         self._save_bps(bps)
         if gone:
             self.flush(gone)
@@ -524,7 +541,7 @@ class Debugger:
         bps = self._bps()
         at = hit if hit in bps else hit + 4 if hit + 4 in bps else None
         if at is not None:
-            self.g.write(at, struct.pack('<I', bps.pop(at)))
+            self._restore(at, bps.pop(at), quiet=True)
         if plant is not None and plant not in bps:
             bps[plant] = self.g.w32(plant)
             self.g.write(plant, struct.pack('<I', BREAK))
