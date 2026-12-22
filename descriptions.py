@@ -15910,12 +15910,6 @@ descriptions = [
         'by': 'haiku',
     },
     {
-        'title': 'Heart Of Darkness',
-        'serials': ['SLPS01908', 'SLPS01909'],
-        'text': "Rescue Andy's dog Whiskey in this action adventure, where you guide a young boy through eight worlds of puzzles and traps. Climb, swing and swim through 176 locations and cinematic film sequences.",
-        'by': 'haiku',
-    },
-    {
         'title': 'Heart of Darkness',
         'serials': ['SLES00461', 'SLES10461'],
         'text': 'A cinematic platform adventure where you guide Andy, a young boy searching for his dog Whiskey, through eight huge worlds. Climb, swing, swim and solve puzzles while escaping the devils of the Master of Darkness.',
