@@ -8006,6 +8006,9 @@ games = {
         'pic0': 'https://images.launchbox-app.com/2070f68a-0102-424c-a225-a950e75bae46.png',
         'pic1': 'https://images.launchbox-app.com//fa37602a-00bf-4466-8c9a-652b9ceed963.jpg',
         'manual': 'https://www.videogamemanual.com/ps1/Dare%20Devil%20Derby%203D%20(USA).pdf',
+        # Draws 256 lines but NTSC displays 240: flags bit 0 stops POPS
+        # invalidating its texture cache on every draw (race ran at 22 VBlanks/s).
+        'pspconfig': "pspconfigs/Dare Devil Derby 3D/SLUS-00300.bin",
     },
     'SLUS00457': {
         'url': "games/U/D/SLUS-00457.html",
@@ -48211,6 +48214,8 @@ games = {
         'pic0': 'https://images.launchbox-app.com/2070f68a-0102-424c-a225-a950e75bae46.png',
         'pic1': 'https://images.launchbox-app.com//fa37602a-00bf-4466-8c9a-652b9ceed963.jpg',
         'manual': 'https://archive.org/download/SonyPlaystationManuals/Dare%20Devil%20Derby%203D%20%28USA%29_jp2.zip',
+        # Same 256-line draw area as SLUS00300, same fix.
+        'pspconfig': "pspconfigs/Dare Devil Derby 3D/SLPS-01025.bin",
     },
     'SLPS00574': {
         'url': "games/J/D/SLPS-00574.html",
