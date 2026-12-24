@@ -33,6 +33,16 @@ class TestWriteCue(unittest.TestCase):
         self.assertEqual(out.count("INDEX 00"), 1)
         self.assertIn("INDEX 00 03:18:00", out)
 
+    def test_audio_track_at_sector0_gets_no_preamble(self):
+        # A first audio track normally starts at sector 0; there is no
+        # room for a 150-sector preamble before it, so only INDEX 01
+        # must be written (no invalid negative INDEX 00 timestamp).
+        out = self.write(
+            {1: {"MODE": "AUDIO", "FILE": "game.bin",
+                 "INDEX": {1: {"STARTSECT": 0}}}}
+        )
+        self.assertNotIn("INDEX 00", out)
+        self.assertIn("INDEX 01 00:00:00", out)
 
 if __name__ == "__main__":
     unittest.main()
