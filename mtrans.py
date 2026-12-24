@@ -48,6 +48,12 @@ Item types:
       artwork of a similar brightness (yellow letters on an orange brush stroke).
       "shape": "ellipse" fills the ellipse inscribed in the box instead (only
       with a flat colour or "median"), e.g. to blank a lettered circle.
+      "tilt": degrees counter-clockwise rotates that ellipse about the box
+      centre (box = the unrotated ellipse's bounding box), for a slanted oval
+      label: paint a new oval over the old one, then draw rotated text on it.
+      With "light"/"dark", "shape": "ellipse" (and "tilt") instead limits the
+      inpainting to that ellipse, for text on an oval that is partly hidden
+      behind a picture, where repainting the whole oval would cover the picture.
 
   {"type": "text", "box": [x0, y0, x1, y1], "text": "...", "style": "body"}
       Erase the box, then draw the text wrapped to fit it.
@@ -69,7 +75,10 @@ Item types:
       Table of contents column: erases each label and its dot leaders, keeps the
       original bullets/tree lines/page numbers, draws English plus new leaders.
       A row may be [level, "label", page, {"y": 200.5}] to override its centre.
-      Styles used: "toc1", "toc2", "toc3".
+      Styles used: "toc1", "toc2", "toc3" (more levels work too: define "toc4"...
+      and give "x" an entry for each; one level per row gives each row its colour).
+      "erase": false skips the per-row erase, for when an earlier erase item
+      (e.g. "fill": "dark" over the whole column) has already cleaned the rows.
 
 Sizes in styles are in ORIGINAL pixels too (font size, i.e. em height).
 """
@@ -164,19 +173,30 @@ class Page:
                 st[k] = item[k]
         return st
 
-    def erase(self, box, fill=None, gh=9, thresh=18, ellipse=False, white=None, grow=None, key=None):
+    def erase(self, box, fill=None, gh=9, thresh=18, ellipse=False, white=None, grow=None, key=None,
+              tilt=0):
         """Erase an ORIGINAL-pixel box on the upscaled page."""
         K = self.K
         x0, y0 = int(box[0] * K), int(box[1] * K)
         x1, y1 = int(box[2] * K), int(box[3] * K)
         if fill in ('light', 'dark'):
-            self.inpaint(x0, y0, x1, y1, fill, gh, thresh, white, grow, key)
+            clip = (ellipse, tilt) if ellipse else None
+            self.inpaint(x0, y0, x1, y1, fill, gh, thresh, white, grow, key, clip)
             return
         if fill == 'median':  # solid panel: its most common colour, ignoring the text
             fill = np.median(self.A[y0:y1, x0:x1].reshape(-1, 3), 0).astype(int)
         if fill is not None:
+            colour = tuple(int(v) for v in fill)
+            if ellipse and tilt:
+                cx, cy, rx, ry = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
+                c, s = np.cos(np.radians(tilt)), np.sin(np.radians(tilt))
+                t = np.linspace(0, 2 * np.pi, 180, endpoint=False)
+                ex, ey = rx * np.cos(t), ry * np.sin(t)
+                self.d.polygon([(cx + a * c + b * s, cy - a * s + b * c) for a, b in zip(ex, ey)],
+                               fill=colour)
+                return
             shape = self.d.ellipse if ellipse else self.d.rectangle
-            shape((x0, y0, x1, y1), fill=tuple(int(v) for v in fill))
+            shape((x0, y0, x1, y1), fill=colour)
             return
         H = self.A.shape[0]
         k = np.ones(21) / 21
@@ -204,7 +224,8 @@ class Page:
             a = (hi - lo) / (2 * r + 1)
         return a
 
-    def inpaint(self, x0, y0, x1, y1, kind, gh=9, thresh=18, white=None, grow_px=None, key=None):
+    def inpaint(self, x0, y0, x1, y1, kind, gh=9, thresh=18, white=None, grow_px=None, key=None,
+                clip=None):
         """Replace only the text pixels (lighter or darker than their surroundings)
         with the surrounding picture. gh = glyph height in original px: the
         background estimate must look further than one glyph, or the strokes of big
@@ -241,6 +262,13 @@ class Page:
         known = (~mask).astype(float)
         inside = np.zeros_like(mask)
         inside[y0 - oy0:y1 - oy0, x0 - ox0:x1 - ox0] = True
+        if clip:  # only inside the (tilted) ellipse inscribed in the box
+            yy, xx = np.mgrid[oy0:oy1, ox0:ox1].astype(float)
+            cx, cy, rx, ry = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
+            c, s = np.cos(np.radians(clip[1])), np.sin(np.radians(clip[1]))
+            dx, dy = xx - cx, yy - cy
+            a, b = dx * c - dy * s, dx * s + dy * c  # undo the counter-clockwise tilt
+            inside &= (a / rx) ** 2 + (b / ry) ** 2 <= 1
         mask &= inside
         out = R.copy()
         r = 2 * K
@@ -275,7 +303,8 @@ class Page:
     # ---- item types ----------------------------------------------------
     def do_erase(self, it):
         self.erase(it['box'], it.get('fill'), it.get('size', 9), it.get('thresh', 18),
-                   it.get('shape') == 'ellipse', it.get('white'), it.get('grow'), it.get('key'))
+                   it.get('shape') == 'ellipse', it.get('white'), it.get('grow'), it.get('key'),
+                   it.get('tilt', 0))
 
     def do_text(self, it):
         K = self.K
@@ -374,7 +403,8 @@ class Page:
                 nl = min(nl, ref2)
             xt = it['x'][str(lv)]
             x0, x1 = int(xt * K), int(nl * K) - 4
-            self.erase((xt, yc - half, nl - 4 / K, yc + half))
+            if it.get('erase', True):
+                self.erase((xt, yc - half, nl - 4 / K, yc + half))
             st = self.style({'style': f'toc{lv}'}, f'toc{lv}')
             colour = tuple(st['color'])
             f = None

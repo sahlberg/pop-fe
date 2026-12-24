@@ -259,12 +259,17 @@ def exes_any_depth(path):
         b = open(path, 'rb').read()
         return ([(os.path.basename(path), b)] if b[:8] == b'PS-X EXE' else []), None
     boot = None
-    for n, b in files:
+    out = []
+    for n, rd in files:
+        # iso_files() hands back a reader function per file, not the bytes
+        b = rd() if callable(rd) else rd
         if n.upper().lstrip('/').startswith('SYSTEM.CNF'):
             m = _re.search(r'BOOT\s*=\s*cdrom:?\\?([A-Z0-9_.\\]+)', b.decode('latin1', 'replace'), _re.I)
             if m:
                 boot = m.group(1).upper().split(';')[0].replace('\\', '/')
-    return [(n.lstrip('/').split(';')[0], b) for n, b in files if b[:8] == b'PS-X EXE'], boot
+        if b[:8] == b'PS-X EXE':
+            out.append((n.lstrip('/').split(';')[0], b))
+    return out, boot
 
 
 def main(argv):
