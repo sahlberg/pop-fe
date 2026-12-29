@@ -27,6 +27,7 @@ int ss_menu_install(u32 text);
 int ss_menu_added(void);
 int ss_menu_site(u32 site);
 int raw_install(void);
+int raw_mode(void);
 int lzrc_install(void);
 int pops_find(SceKernelModuleInfo *mi);
 void pops_find_log(void);

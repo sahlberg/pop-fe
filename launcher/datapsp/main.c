@@ -117,7 +117,7 @@ static int user_main(int argc, char **argv)
 	if (slash)
 		slash[1] = 0;
 
-	lputs("pop-fe launcher v27\n");
+	lputs("pop-fe launcher v28\n");
 	lputs("argv0=");
 	lputs(argc > 0 ? argv[0] : "(none)");
 	lputs("\n");
@@ -197,6 +197,7 @@ static int user_main(int argc, char **argv)
 		}
 		if (flags & 32) {
 			lhex("raw_install", raw);
+			lhex("raw_mode", raw_mode());
 			if (raw == -1 && (flags & 3) != 2)
 				pops_find_log();
 		}

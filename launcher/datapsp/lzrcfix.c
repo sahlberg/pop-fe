@@ -16,7 +16,8 @@
  *       and POPS has not read the disc yet;
  *    2. main.c leaving POPS (exit to the XMB) when it fails on an LZRC
  *       EBOOT, instead of letting the PSP lock up;
- *    3. no other patch touching the site.
+ *    3. no other patch touching the site, except rawfix.c on the PS Vita,
+ *       which hooks it after this has run.
  *  Check: LAUNCH.TXT says lzrc_install= 0 (already POPS's decoder, no
  *  popcorn) or 1 (put back); -1 is followed by the module list
  *  (popsfind.c).  README.md in this folder lists every base
