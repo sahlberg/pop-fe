@@ -15,6 +15,14 @@ address lies inside the ring gets loop address = start address.  Other voices
 are untouched.  The stub replaces SpuPitch2Note, which nothing on the disc
 references; SpuSetKey is a C leaf function, so it may use $t1-$t6 freely.
 
+A second fix, in F98WC_FE.BIN (the menus), stops an intermittent hang on the team
+line-up screen.  Before a match the menus switch off their timer interrupt and then
+load f98wc_bl.bin.  That load waits for a CD tick run by a small scheduler, and the
+scheduler skips its run if the clock has not moved since the last one.  With the
+clock off, the load only gets through if a timer interrupt landed between the last
+run and the switch-off.  The fix removes the skip.  The tick is the only job the
+menus register, and it has no interval, so nothing else changes.
+
 Everything is located by instruction pattern in F98WC_BE.BIN (the match overlay)
 and the patched code is run in a small simulator before the PPF is written.
 """
@@ -147,8 +155,11 @@ def main(disc, dest):
         d = rd(l, s)
         for a in range(dva, dva + room * 4, 4):
             for enc in (0x0c000000 | a >> 2 & 0x3ffffff, a):
-                if d.find(struct.pack('<I', enc)) >= 0:
-                    sys.exit('%s refers to %08x: stub area is not dead' % (n, a))
+                # the overlays are flat images, so only aligned words count; a CPE's chunks are not aligned
+                key, at = struct.pack('<I', enc), -1
+                while (at := d.find(key, at + 1)) >= 0:
+                    if n.endswith('.CPE') or at % 4 == 0:
+                        sys.exit('%s refers to %08x: stub area is not dead' % (n, a))
 
     c = [I(0x0f, 0, t2, ring_hi), I(0x23, t2, t2, ring_lo),     # t2 = ring base (bytes)
          I(0x0f, 0, t6, sl_hi), I(0x21, t6, t6, sl_lo)]         # t6 = slots per channel
@@ -184,19 +195,40 @@ def main(disc, dest):
         assert st == exp, (st, exp)
 
     recs = []
-    def put(idx, words):
+    def put(idx, words, lba=lba):
         for k, x in enumerate(words):
             o = (idx + k) * 4
             recs.append(((lba + o // USR) * RAW + HDR + o % USR, struct.pack('<I', x)))
     put(kon, [J(dva), 0])
     put(dead, c)
+
+    # menu scheduler: beq last,clock,out -> nop (its delay slot, sw s0, runs either way)
+    felba, fesize = fs['F98WC_FE.BIN']
+    fe = rd(felba, fesize)
+    fw = struct.unpack('<%dI' % (fesize // 4), fe[:fesize // 4 * 4])
+    H = lambda v: (v, 0xffff0000)
+    sched = one('menu scheduler', find(fw, [
+        H(0x3c030000), H(0x8c630000), H(0x3c020000), H(0x8c420000), X(0x27bdffd0), X(0xafb40020), X(0x0080a021),
+        X(0xafb3001c), X(0x00009821), X(0xafbf002c), X(0xafb60028), X(0xafb50024), X(0xafb20018), X(0xafb10014),
+        H(0x10620000), X(0xafb00010)]))
+    # the table insert is 0x144 bytes before it; every caller must pass the CD tick
+    insert, jobs = base + sched * 4 - 0x144, set()
+    tick = base + 4 * one('CD tick', find(fw, [H(0x8f820000), X(0x27bdffe8), X(0xafbf0010), H(0xaf800000), H(0x10400000)]))
+    for i, x in enumerate(fw):
+        if x == 0x0c000000 | insert >> 2 & 0x3ffffff:
+            k = max(j for j in range(i - 14, i) if fw[j] >> 16 == 0x2484)
+            hi = max(j for j in range(k - 14, k) if fw[j] >> 16 == 0x3c04)
+            jobs.add(((fw[hi] & 0xffff) << 16) + s16(fw[k] & 0xffff))
+    assert jobs == {tick}, [hex(j) for j in jobs]
+    put(sched + 14, [0], felba)
     merged = []
     for a, b in recs:
         if merged and merged[-1][0] + len(merged[-1][1]) == a:
             merged[-1] = (merged[-1][0], merged[-1][1] + b)
         else:
             merged.append((a, b))
-    ppf.encode(dest, 'World Cup 98: keep streamed commentary playing', merged)
+    ppf.encode(dest, 'World Cup 98: commentary and match start hang', merged)
+    print('menu scheduler %08x  CD tick %08x' % (base + sched * 4 + 56, tick))
     print('base %08x  KON %08x  ring %08x  slots %08x  stub %08x (%d of %d words)  %d records -> %s' %
           (base, base + kon * 4, ring, slots, dva, len(c), room, len(merged), dest))
 

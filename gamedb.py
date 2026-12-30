@@ -79615,7 +79615,7 @@ ppf_fixes = {
         'tags': ['psp',],
     },
     'SLES01265': {
-        'desc': 'Fix commentary cutting off during matches under POPS',
+        'desc': 'Fix commentary cutting off and a hang before matches under POPS',
         'hashes': {
             'e2fb7fc08770b439a851ce6e47f88514': {
                 'ppf': 'ppf/SLES-01265-psp.ppf',
@@ -79624,7 +79624,7 @@ ppf_fixes = {
         'tags': ['psp',],
     },
     'SLES01266': {
-        'desc': 'Fix commentary cutting off during matches under POPS',
+        'desc': 'Fix commentary cutting off and a hang before matches under POPS',
         'hashes': {
             '30a83eb4b38e5325a442e73d2c2a6a4f': {
                 'ppf': 'ppf/SLES-01266-psp.ppf',
@@ -79633,7 +79633,7 @@ ppf_fixes = {
         'tags': ['psp',],
     },
     'SLES01267': {
-        'desc': 'Fix commentary cutting off during matches under POPS',
+        'desc': 'Fix commentary cutting off and a hang before matches under POPS',
         'hashes': {
             '6bbdbac7fbf79426171b23de14cffd1d': {
                 'ppf': 'ppf/SLES-01267-psp.ppf',
@@ -79642,7 +79642,7 @@ ppf_fixes = {
         'tags': ['psp',],
     },
     'SLES01268': {
-        'desc': 'Fix commentary cutting off during matches under POPS',
+        'desc': 'Fix commentary cutting off and a hang before matches under POPS',
         'hashes': {
             '298cc8e27c08348e715df0ba566a7f11': {
                 'ppf': 'ppf/SLES-01268-psp.ppf',
@@ -79651,7 +79651,7 @@ ppf_fixes = {
         'tags': ['psp',],
     },
     'SLES01269': {
-        'desc': 'Fix commentary cutting off during matches under POPS',
+        'desc': 'Fix commentary cutting off and a hang before matches under POPS',
         'hashes': {
             'c79b83c58f742c0d895ad20095757e63': {
                 'ppf': 'ppf/SLES-01269-psp.ppf',
@@ -79660,10 +79660,19 @@ ppf_fixes = {
         'tags': ['psp',],
     },
     'SLPS01719': {
-        'desc': 'Fix commentary cutting off during matches under POPS',
+        'desc': 'Fix commentary cutting off and a hang before matches under POPS',
         'hashes': {
             'be50a2cadd948746b20542249a81a628': {
                 'ppf': 'ppf/SLPS-01719-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLUS00644': {
+        'desc': 'Fix commentary cutting off and a hang before matches under POPS',
+        'hashes': {
+            'ffa3d5eae20be186d5ba095b80eb47ce': {
+                'ppf': 'ppf/SLUS-00644-psp.ppf',
             },
         },
         'tags': ['psp',],
