@@ -2487,6 +2487,9 @@ def GenerateSFO(sfo):
     return hdr + index + keys + data
 
 
+class EncryptedPBP(Exception):
+    pass
+
 class popstation(object):
     _sfo = {
         'BOOTABLE': {
@@ -3135,6 +3138,14 @@ class popstation(object):
 
 
             
+    def check_not_encrypted(self, buf):
+        # PSN releases (PS Classics) keep the game id, the TOC and the index
+        # of the disc image in an encrypted PGD container.
+        if buf[:4] == b'\x00PGD':
+            raise EncryptedPBP('This is an encrypted PSN (PS Classics) EBOOT. '
+                               'popstation can only dump unencrypted EBOOTs; '
+                               'use a tool like psxtract for this one.')
+
     def dump_pbp(self, eboot):
         with open(eboot, 'rb') as e:
             # read header
@@ -3240,6 +3251,7 @@ class popstation(object):
                     with open('PSTITLEIMG.DAT', 'wb') as f:
                         buf = e.read(1024)
                         f.write(buf)
+                    self.check_not_encrypted(buf[0x200:])
                     # Loop over all the disk start offsets
                     _dso = []
                     _o = 0x200
@@ -3251,6 +3263,8 @@ class popstation(object):
                         _dso.append(_off + offset)
                     continue
                 if buf[:12] == b'PSISOIMG0000':
+                    e.seek(offset + 0x400)
+                    self.check_not_encrypted(e.read(4))
                     # Iterate over the index table until we find the end
                     # the last entry will tell us the end of the PSISO blob
                     _o = offset + 0x4000
@@ -3584,7 +3598,10 @@ if __name__ == "__main__":
     
     if args.command[0] == 'dump_pbp':
         print('Dump EBOOT.PBP')
-        p.dump_pbp(args.image[0])
+        try:
+            p.dump_pbp(args.image[0])
+        except EncryptedPBP as e:
+            sys.exit('Error: %s' % e)
         
     if args.command[0] == 'create_pbp':
         for i in args.image:
