@@ -6197,6 +6197,10 @@ games = {
         'pic1': 'https://images.launchbox-app.com//82581593-329e-4664-ac7f-7826b9f7c6c6.jpg',
         'manual': 'https://www.videogamemanual.com/ps1/Arthur!%20Ready%20to%20Race%20(USA).pdf',
     },
+    'SLUS90027': {
+    	'id': 'SLUS90027',
+	'title': "ASCIIWARE TRAINING CD",
+    },
     'SLUS00713': {
         'url': "games/U/A/SLUS-00713.html",
     	'id': 'SLUS00713',
@@ -79530,6 +79534,21 @@ ppf_fixes = {
             # Monkey Hero (USA) (Trade Demo)
             '4d5f0b249aeb1d60b6ca14afe5d0c3b0': {
                 'ppf-psp': 'ppf/SLUS-80765-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLUS90027': {
+        'desc': 'Asciiware Training CD (USA): on PSP the game hangs at a black screen '
+                'after the PlayStation logo. libds polls the drive with Getstat after '
+                'each ReadN; under POPS the completion of that poll is sometimes lost, so '
+                'the command-in-flight flag (0x8005264c) stays set and libds never '
+                'sends another command. The fix clears the flag in the libds VSync '
+                'handler whenever libds is idle (one word, 0x80020590).',
+        'hashes': {
+            # Asciiware Training CD (USA)
+            '7c8788dc964362432117aaf5056086f9': {
+                'ppf-psp': 'ppf/SLUS-90027-psp.ppf',
             },
         },
         'tags': ['psp',],
