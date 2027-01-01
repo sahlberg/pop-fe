@@ -9,6 +9,17 @@ from `cdreadscan.py`.
 library — 11,000 discs, almost all of which already work.  A sweep would be
 noise, and a "clean" result on a game that works tells you nothing.
 
+## Which of my discs have a known issue?
+
+    python3 scan_known_issues.py DIR
+
+walks DIR and reports every disc image with an issue we have fixed: discs listed in
+gamedb's `ppf_fixes` (and whether the PPF is already applied), and any disc containing
+the same code as a bug we root-caused.  Unlike the scanners below it is meant for a
+whole library, so its code signatures are exact.  When a new bug is solved, add its
+unpatched instructions to `SIGS` and `CODE` there; include words the fix changes, so
+that a patched disc does not match.  Config-only fixes go in `CONFIG_ISSUES`.
+
 ## Disc-agnostic — point at any .bin/.cue today
 
 | tool | checks for | came from |
