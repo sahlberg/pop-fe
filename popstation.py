@@ -21,7 +21,9 @@ import struct
 import sys
 import zlib
 
+from cdsector import rebuild_sectors
 from gamedb import games
+from pgd import PGDError, decrypt_pgd, is_pgd, unscramble_atrac3
 
 _ps3_lzrc_lib = None
 _ps3_lzrc_tried = False
@@ -2487,9 +2489,6 @@ def GenerateSFO(sfo):
     return hdr + index + keys + data
 
 
-class EncryptedPBP(Exception):
-    pass
-
 class popstation(object):
     _sfo = {
         'BOOTABLE': {
@@ -2886,6 +2885,10 @@ class popstation(object):
                         break
                     if len(buf) < 0x9300:
                         buf = decompress_psiso_block(buf, entry)
+                    if entry[6] == 1:
+                        # POPS recreates the sector headers when it reads the
+                        # block, so PSN releases have them blanked.
+                        buf = rebuild_sectors(buf, o.tell() // 2352)
                     o.write(buf)
                 print('Dumped', img, 'size', o.tell())
                 try:
@@ -3138,13 +3141,16 @@ class popstation(object):
 
 
             
-    def check_not_encrypted(self, buf):
-        # PSN releases (PS Classics) keep the game id, the TOC and the index
-        # of the disc image in an encrypted PGD container.
-        if buf[:4] == b'\x00PGD':
-            raise EncryptedPBP('This is an encrypted PSN (PS Classics) EBOOT. '
-                               'popstation can only dump unencrypted EBOOTs; '
-                               'use a tool like psxtract for this one.')
+    def decrypt_header(self, buf, offset):
+        """PSN releases (PS Classics) keep parts of the headers in an encrypted
+        PGD container. Replace it with its content, which gives the same layout
+        as an unencrypted EBOOT. Returns True if it was encrypted."""
+        if not is_pgd(buf[offset:offset + 4]):
+            return False
+        data = decrypt_pgd(buf[offset:])
+        # The container is larger than its content. Clear what is left of it.
+        buf[offset:] = data + bytes(len(buf) - offset - len(data))
+        return True
 
     def dump_pbp(self, eboot):
         with open(eboot, 'rb') as e:
@@ -3248,14 +3254,14 @@ class popstation(object):
                 
                 if buf[:16] == b'PSTITLEIMG000000':
                     print('Dumping PSTITLEIMG.DAT') if self._verbose else None
+                    buf = bytearray(e.read(0x800))
+                    self.decrypt_header(buf, 0x200)
                     with open('PSTITLEIMG.DAT', 'wb') as f:
-                        buf = e.read(1024)
-                        f.write(buf)
-                    self.check_not_encrypted(buf[0x200:])
+                        f.write(buf[:1024])
                     # Loop over all the disk start offsets
                     _dso = []
                     _o = 0x200
-                    while True:
+                    while _o < 0x214: # at most 5 discs
                         _off = struct.unpack_from('<I', buf, _o)[0]
                         _o = _o + 4
                         if _off == 0:
@@ -3263,16 +3269,15 @@ class popstation(object):
                         _dso.append(_off + offset)
                     continue
                 if buf[:12] == b'PSISOIMG0000':
-                    e.seek(offset + 0x400)
-                    self.check_not_encrypted(e.read(4))
+                    hdr = bytearray(e.read(0x100000))
+                    encrypted = self.decrypt_header(hdr, 0x400)
+                    if encrypted:
+                        print('Decrypted the header of disc', _disc_id)
                     # Iterate over the index table until we find the end
                     # the last entry will tell us the end of the PSISO blob
-                    _o = offset + 0x4000
                     _last_offset = 0
-                    while True:
-                        e.seek(_o)
-                        _o = _o + 32
-                        buf = e.read(32)
+                    for _o in range(0x4000, len(hdr) - 31, 32):
+                        buf = hdr[_o:_o + 32]
                         _off = struct.unpack_from('<I', buf, 0)[0]
                         _len = struct.unpack_from('<H', buf, 4)[0]
                         if _len == 0:
@@ -3280,9 +3285,10 @@ class popstation(object):
                         _last_offset = max(_last_offset, _off + _len)
 
                     print('Dumping PSISO%d.DAT' % _disc_id) if self._verbose else None
-                    e.seek(offset)
+                    e.seek(offset + len(hdr))
                     with open('PSISO%d.DAT' % _disc_id, 'wb') as f: 
-                        _num = _last_offset + 0x100000
+                        f.write(hdr)
+                        _num = _last_offset
                         while True:
                            buf = e.read(1048576 if _num > 1048576 else _num)
                            if not buf:
@@ -3299,10 +3305,7 @@ class popstation(object):
                     # check for Audio Tracks
                     _o = e.tell()
                     for i in range(99):
-                        e.seek(offset + 0x0c00 + i * 16)
-                        _b = e.read(16)
-                        aea_offset = struct.unpack_from('<I', _b, 0)[0]
-                        aea_length = struct.unpack_from('<I', _b, 4)[0]
+                        aea_offset, aea_length, _, aea_key = struct.unpack_from('<IIII', hdr, 0x0c00 + i * 16)
                         if aea_offset == 0:
                             break
                         print('Dumping ATRAC3 data as TRACK_%d_%02d.aea' % (_disc_id - 1, i + 2))
@@ -3319,13 +3322,23 @@ class popstation(object):
                             _b[35] = 0x30
                             f.write(_b)
                             e.seek(offset + aea_offset + 0x100000)
-                            f.write(e.read(aea_length))
+                            buf = e.read(aea_length)
+                            if aea_key:
+                                buf = unscramble_atrac3(buf, aea_key)
+                            f.write(buf)
                     e.seek(_o)
                     if len(_dso):
                         _dso = _dso[1:]
                         if not len(_dso):
                             print('Done dumping', eboot) if self._verbose else None
                             return
+                    elif encrypted:
+                        # Single disc PSN release. The header has the offset
+                        # of STARTDAT, which is not aligned.
+                        _o = struct.unpack_from('<I', hdr, 12)[0]
+                        if not _o:
+                            break
+                        e.seek(offset + _o)
                     continue
                 if buf[:8] == b'STARTDAT':
                     # This is where startdat, the logo buffer and pgd sits
@@ -3600,8 +3613,8 @@ if __name__ == "__main__":
         print('Dump EBOOT.PBP')
         try:
             p.dump_pbp(args.image[0])
-        except EncryptedPBP as e:
-            sys.exit('Error: %s' % e)
+        except PGDError as e:
+            sys.exit('Error: Could not decrypt the EBOOT: %s' % e)
         
     if args.command[0] == 'create_pbp':
         for i in args.image:

@@ -252,6 +252,9 @@ int ps3_lzrc_decompress(void *out, int out_len, void *in, int in_len)
 				match_dist = 1;
 			}
 
+			/* some PSP encoders end the stream with an explicit marker */
+			if(rc.out_ptr==rc.out_len && match_len==0xff && match_dist==0xffff)
+				return rc.out_ptr;
 			if(match_dist>rc.out_ptr || match_dist<=0)
 				return -1;
 			if(rc.out_ptr+match_len+1 > rc.out_len)
