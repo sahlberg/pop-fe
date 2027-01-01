@@ -79553,6 +79553,40 @@ ppf_fixes = {
         },
         'tags': ['psp',],
     },
+    'SLUS01386': {
+        'desc': 'Mary-Kate and Ashley - Crush Course (USA): under POPS the first in-game '
+                'cutscene stops half way and the player can not move afterwards. Each '
+                'cutscene file interleaves four scenes. The game issues ReadS, then sets '
+                'the drive mode, waits 3 vblanks and takes the next sector as the scene '
+                'header. POPS seeks faster than a real drive, so by then it gets the '
+                'header of another scene, with the wrong length (1231 frames, not 2635) '
+                'and an end position that is outside the map. The fix moves ReadS to '
+                'after the mode and filter setup (0x80016b94..0x80016c00). Tested on a PSP.',
+        'hashes': {
+            # Mary-Kate and Ashley - Crush Course (USA) (Track 1)
+            '05959cf675aeb55b10d99d6ae33dfa8f': {
+                'ppf-psp': 'ppf/SLUS-01386-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
+    'SLES03421': {
+        'desc': 'Mary-Kate and Ashley - Crush Course (Europe): under POPS the first in-game '
+                'cutscene stops half way and the player can not move afterwards. Each '
+                'cutscene file interleaves four scenes. The game issues ReadS, then sets '
+                'the drive mode, waits 3 vblanks and takes the next sector as the scene '
+                'header. POPS seeks faster than a real drive, so by then it gets the '
+                'header of another scene, with the wrong length (1231 frames, not 2635) '
+                'and an end position that is outside the map. The fix moves ReadS to '
+                'after the mode and filter setup (0x80016bbc..0x80016c28). Same code as the USA release; UNTESTED.',
+        'hashes': {
+            # Mary-Kate and Ashley - Crush Course (Europe) (Track 1)
+            'd354cdebe4515612553c7b731fc0c12c': {
+                'ppf-psp': 'ppf/SLES-03421-psp.ppf',
+            },
+        },
+        'tags': ['psp',],
+    },
     'SLES01536': {
         'desc': "Poy Poy 2 (Europe): hangs at boot on the PS3 (ps1_netemu), and is on the list of "
                 "PS1 games that fail on the slim PS2 (SCPH-75001). The game creates its threads "
